@@ -28,7 +28,7 @@ data class Spacing(
 
 @Composable
 fun KaguyaTheme(
-    monet: Boolean = true,
+    monet: Boolean = false,
     content: @Composable () -> Unit
 ) {
     val mode = if (monet) ColorSchemeMode.MonetSystem else ColorSchemeMode.System

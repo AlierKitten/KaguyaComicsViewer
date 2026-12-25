@@ -1,7 +1,10 @@
 package com.kaguya.comicsviewer.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -11,9 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import kotlinx.serialization.Serializable
-import top.yukonga.miuix.kmp.basic.NavigationBar
-import top.yukonga.miuix.kmp.basic.NavigationBarItem
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.Folder
@@ -50,6 +55,7 @@ private data class TabItem(
 fun KaguyaApp() {
     val backStack = rememberNavBackStack(Route.Library)
     val current = backStack.lastOrNull() ?: Route.Library
+    val backdrop = rememberLayerBackdrop()
 
     // 点击已选中的 Tab 时自增，用于通知对应页面滚动到顶部
     var scrollToTopSignal by remember { mutableLongStateOf(0L) }
@@ -63,9 +69,10 @@ fun KaguyaApp() {
         )
     }
     val showBar = current !is Route.Reader
-    val selectedTab = tabs.find { it.route::class == current::class }
+    val selectedIndex = tabs.indexOfFirst { it.route::class == current::class }.coerceAtLeast(0)
 
-    fun switchTab(target: Route) {
+    fun switchTab(index: Int) {
+        val target = tabs[index].route
         if (current == target) {
             scrollToTopSignal++
         } else {
@@ -75,48 +82,60 @@ fun KaguyaApp() {
         }
     }
 
+    val glassItems = tabs.map { tab ->
+        GlassNavigationItem(
+            icon = tab.icon,
+            label = stringResource(tab.label),
+        )
+    }
+
     Scaffold(
         bottomBar = {
             if (showBar) {
-                NavigationBar {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = selectedTab?.route == tab.route,
-                            onClick = { switchTab(tab.route) },
-                            icon = tab.icon,
-                            label = stringResource(tab.label)
-                        )
-                    }
-                }
+                GlassNavigationBar(
+                    items = glassItems,
+                    selectedIndex = selectedIndex,
+                    onSelect = { switchTab(it) },
+                    backdrop = backdrop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                )
             }
         }
     ) { padding ->
-        NavDisplay(
-            backStack = backStack,
-            onBack = { backStack.removeLastOrNull() },
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .then(if (showBar) Modifier.padding(bottom = padding.calculateBottomPadding()) else Modifier)
+                .layerBackdrop(backdrop)
         ) {
-            entry<Route.Library> {
-                LibraryScreen(
-                    onOpenReader = { id -> backStack.add(Route.Reader(id)) },
-                    scrollToTopSignal = scrollToTopSignal
-                )
-            }
-            entry<Route.Recent> {
-                RecentScreen(
-                    onOpenReader = { id -> backStack.add(Route.Reader(id)) },
-                    scrollToTopSignal = scrollToTopSignal
-                )
-            }
-            entry<Route.Sources> { SourcesScreen() }
-            entry<Route.Settings> { SettingsScreen() }
-            entry<Route.Reader> { route ->
-                ReaderScreen(
-                    comicId = route.comicId,
-                    onBack = { backStack.removeLastOrNull() }
-                )
+            NavDisplay(
+                backStack = backStack,
+                onBack = { backStack.removeLastOrNull() },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .then(if (showBar) Modifier.padding(bottom = padding.calculateBottomPadding()) else Modifier)
+            ) {
+                entry<Route.Library> {
+                    LibraryScreen(
+                        onOpenReader = { id -> backStack.add(Route.Reader(id)) },
+                        scrollToTopSignal = scrollToTopSignal
+                    )
+                }
+                entry<Route.Recent> {
+                    RecentScreen(
+                        onOpenReader = { id -> backStack.add(Route.Reader(id)) },
+                        scrollToTopSignal = scrollToTopSignal
+                    )
+                }
+                entry<Route.Sources> { SourcesScreen() }
+                entry<Route.Settings> { SettingsScreen() }
+                entry<Route.Reader> { route ->
+                    ReaderScreen(
+                        comicId = route.comicId,
+                        onBack = { backStack.removeLastOrNull() }
+                    )
+                }
             }
         }
     }
