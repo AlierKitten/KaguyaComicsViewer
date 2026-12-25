@@ -8,7 +8,7 @@
 
 **An Android manga/comic reader for local folders and LAN SMB libraries**
 
-`Kotlin` · `Jetpack Compose` · `Material 3` · `Android 10+`
+`Kotlin` · `Jetpack Compose` · `Miuix` · `Android 13+`
 
 </div>
 
@@ -55,7 +55,7 @@
 
 ### Appearance & personalization
 
-- Themes: follow system / force dark / Android 12+ dynamic color (Material You).
+- Themes: built on **Miuix** `System` / `MonetSystem`, following system light/dark and dynamic color automatically.
 - Languages: **简体中文 / English / 日本語** (follows the system, or pick one manually).
 - Privacy: optionally "hide recent task preview" to mask app content in the recents list.
 
@@ -92,9 +92,9 @@
 
 Requirements:
 
-- JDK **17** or newer
-- Android SDK, `compileSdk 37` / `minSdk 29` / `targetSdk 37`
-- Gradle 8.x (Aliyun and Google mirrors are configured)
+- JDK **21** or newer
+- Android SDK, `compileSdk 37.2` / `minSdk 33` / `targetSdk 37` (install `platforms;android-37.2`)
+- Gradle 9.8+ (Aliyun and Google mirrors are configured)
 
 ```bash
 # Debug build
@@ -112,7 +112,7 @@ On Windows use `gradlew.bat assembleDebug`.
 
 | Area | Choice |
 | --- | --- |
-| Language / UI | Kotlin 2.1.20, Jetpack Compose (BOM 2024.12.01), Material 3 |
+| Language / UI | Kotlin 2.5.0, Jetpack Compose (BOM 2026.11.01), Miuix 0.9.5-rc06 (all modules: ui / preference / icons-symbol / material / blur / squircle / glass / nav) |
 | Dependency injection | Hilt (incl. Hilt-Work) |
 | Database | Room |
 | Background work | WorkManager + foreground service |

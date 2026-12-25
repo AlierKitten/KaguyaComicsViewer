@@ -1,6 +1,5 @@
 package com.kaguya.comicsviewer.ui.library
 
-import com.kaguya.comicsviewer.R
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,35 +22,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDownward
-import androidx.compose.material.icons.outlined.ArrowUpward
-import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Clear
-import androidx.compose.material.icons.outlined.CloudDownload
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.SortByAlpha
-import androidx.compose.material.icons.outlined.ViewAgenda
-import androidx.compose.material.icons.outlined.ViewList
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,38 +36,57 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavController
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.domain.model.CacheState
 import com.kaguya.comicsviewer.domain.model.ComicSortField
 import com.kaguya.comicsviewer.ui.components.AdaptiveScrollbar
+import com.kaguya.comicsviewer.ui.components.SymbolIcon
+import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
 import com.kaguya.comicsviewer.util.FormatUtils
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.DropdownEntry
+import top.yukonga.miuix.kmp.basic.DropdownItem
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTopAppBar
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Book
+import top.yukonga.miuix.kmp.icon.symbol.Clear
+import top.yukonga.miuix.kmp.icon.symbol.CloudFill
+import top.yukonga.miuix.kmp.icon.symbol.GridView
+import top.yukonga.miuix.kmp.icon.symbol.ListView
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.Sort1
+import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 import java.io.File
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
-    nav: NavController,
+    onOpenReader: (Long) -> Unit,
     scrollToTopSignal: Long = 0L,
-    viewModel: LibraryViewModel = hiltViewModel()
+    viewModel: LibraryViewModel = kaguyaHiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val loadingProgress by viewModel.loadingProgress.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
-    var showSortMenu by remember { mutableStateOf(false) }
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
-    // 点击底部导航已选中的"漫画库"时，自动滚动到顶部
     LaunchedEffect(scrollToTopSignal) {
         if (scrollToTopSignal > 0) {
             when (state.displayMode) {
@@ -107,7 +96,6 @@ fun LibraryScreen(
         }
     }
 
-    // Toast 事件监听
     LaunchedEffect(Unit) {
         viewModel.toastEvents.collect { event ->
             val msg = if (event.args.isEmpty()) context.getString(event.resId)
@@ -116,99 +104,77 @@ fun LibraryScreen(
         }
     }
 
-    // 当加载完成(READY)时自动跳转阅读器，不弹 dialog
     LaunchedEffect(loadingProgress?.state) {
         if (loadingProgress?.state == CacheState.READY) {
             val comicId = loadingProgress!!.comicId
             viewModel.dismissLoading()
-            nav.navigate("reader/$comicId")
-        }
-    }
-
-    // 加载进度弹窗（READY 不弹，失败/加载中时弹出）
-    loadingProgress?.let { lp ->
-        when (lp.state) {
-            CacheState.DOWNLOADING, CacheState.EXTRACTING, CacheState.DOWNLOADED,
-            CacheState.PENDING, CacheState.FAILED -> {
-                LoadingDialog(
-                    progress = lp,
-                    onDismiss = { viewModel.dismissLoading() },
-                    onCancel = { viewModel.cancelLoading(lp.comicId) }
-                )
-            }
-            else -> Unit // READY 不弹 dialog
+            onOpenReader(comicId)
         }
     }
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.tab_library)) },
+            SmallTopAppBar(
+                title = stringResource(R.string.tab_library),
                 actions = {
-                    IconButton(onClick = { showSortMenu = true }) {
-                        Icon(Icons.Outlined.SortByAlpha, contentDescription = stringResource(R.string.sort))
-                    }
-                    DropdownMenu(
-                        expanded = showSortMenu,
-                        onDismissRequest = { showSortMenu = false }
-                    ) {
-                        val fieldLabel = mapOf(
-                            ComicSortField.NAME to stringResource(R.string.sort_name),
-                            ComicSortField.SIZE to stringResource(R.string.sort_size),
-                            ComicSortField.DATE to stringResource(R.string.sort_date)
+                    val sortEntry = remember(state.sortField, state.sortAscending) {
+                        val labels = mapOf(
+                            ComicSortField.NAME to R.string.sort_name,
+                            ComicSortField.SIZE to R.string.sort_size,
+                            ComicSortField.DATE to R.string.sort_date
                         )
-                        ComicSortField.entries.forEach { field ->
-                            DropdownMenuItem(
-                                text = { Text(fieldLabel[field] ?: field.name) },
-                                trailingIcon = {
-                                    if (state.sortField == field) {
-                                        Icon(
-                                            if (state.sortAscending) Icons.Outlined.ArrowUpward else Icons.Outlined.ArrowDownward,
-                                            contentDescription = null
-                                        )
+                        DropdownEntry(
+                            items = ComicSortField.entries.map { field ->
+                                val isCurrent = state.sortField == field
+                                val arrow = if (state.sortAscending) "↑" else "↓"
+                                DropdownItem(
+                                    text = context.getString(labels[field] ?: R.string.sort_name) +
+                                        if (isCurrent) " $arrow" else "",
+                                    selected = isCurrent,
+                                    onClick = {
+                                        if (state.sortField == field) viewModel.toggleSortDirection()
+                                        else viewModel.setSortField(field)
                                     }
-                                },
-                                onClick = {
-                                    if (state.sortField == field) {
-                                        viewModel.toggleSortDirection()
-                                    } else {
-                                        viewModel.setSortField(field)
-                                    }
-                                }
-                            )
-                        }
+                                )
+                            }
+                        )
+                    }
+                    OverlayIconDropdownMenu(entry = sortEntry) {
+                        SymbolIcon(MiuixIcons.Symbol.Sort1, stringResource(R.string.sort))
                     }
                     IconButton(onClick = { viewModel.toggleDisplayMode() }) {
-                        Icon(
-                            if (state.displayMode == LibraryDisplayMode.GRID) Icons.Outlined.ViewList else Icons.Outlined.ViewAgenda,
-                            contentDescription = stringResource(R.string.toggle_view)
+                        SymbolIcon(
+                            if (state.displayMode == LibraryDisplayMode.GRID)
+                                MiuixIcons.Symbol.ListView else MiuixIcons.Symbol.GridView,
+                            stringResource(R.string.toggle_view)
                         )
                     }
                     IconButton(onClick = { viewModel.scanAll() }) {
-                        if (state.isScanning) CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
-                        else Icon(Icons.Outlined.Refresh, contentDescription = stringResource(R.string.scan))
+                        if (state.isScanning) {
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp))
+                        } else {
+                            SymbolIcon(MiuixIcons.Symbol.Refresh, stringResource(R.string.scan))
+                        }
                     }
                 }
             )
-        },
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        }
     ) { padding ->
         Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            OutlinedTextField(
+            top.yukonga.miuix.kmp.basic.TextField(
                 value = state.query,
                 onValueChange = viewModel::setQuery,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                label = stringResource(R.string.search_comics),
+                useLabelAsPlaceholder = true,
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                 trailingIcon = {
                     if (state.query.isNotEmpty()) {
                         IconButton(onClick = { viewModel.clearQuery() }) {
-                            Icon(Icons.Outlined.Clear, contentDescription = "清空")
+                            SymbolIcon(MiuixIcons.Symbol.Clear, "清空")
                         }
                     }
-                },
-                placeholder = { Text(stringResource(R.string.search_comics)) }
+                }
             )
 
             if (state.comics.isEmpty() && state.recent.isEmpty()) {
@@ -225,7 +191,7 @@ fun LibraryScreen(
                     ) {
                         items(state.comics, key = { it.comic.id }) { row ->
                             ComicGridItem(row, showCover = state.showCovers, onClick = {
-                                handleComicClick(row, nav, viewModel)
+                                handleComicClick(row, onOpenReader, viewModel)
                             })
                         }
                     }
@@ -244,7 +210,7 @@ fun LibraryScreen(
                     ) {
                         items(state.comics, key = { it.comic.id }) { row ->
                             ComicListItem(row, showCover = state.showCovers, onClick = {
-                                handleComicClick(row, nav, viewModel)
+                                handleComicClick(row, onOpenReader, viewModel)
                             })
                         }
                     }
@@ -256,21 +222,30 @@ fun LibraryScreen(
             }
         }
     }
+
+    loadingProgress?.let { lp ->
+        when (lp.state) {
+            CacheState.DOWNLOADING, CacheState.EXTRACTING, CacheState.DOWNLOADED,
+            CacheState.PENDING, CacheState.FAILED -> {
+                LoadingDialog(
+                    progress = lp,
+                    onDismiss = { viewModel.dismissLoading() },
+                    onCancel = { viewModel.cancelLoading(lp.comicId) }
+                )
+            }
+            else -> Unit
+        }
+    }
 }
 
 private fun handleComicClick(
     row: ComicRow,
-    nav: NavController,
+    onOpenReader: (Long) -> Unit,
     viewModel: LibraryViewModel
 ) {
     when (row.cache?.state) {
-        CacheState.READY -> nav.navigate("reader/${row.comic.id}")
-        CacheState.FAILED -> viewModel.startLoading(row.comic.id, row.comic.title)
-        CacheState.PENDING, CacheState.DOWNLOADED, null -> viewModel.startLoading(row.comic.id, row.comic.title)
-        CacheState.DOWNLOADING, CacheState.EXTRACTING -> {
-            // 已经在加载中，重新显示进度弹窗
-            viewModel.startLoading(row.comic.id, row.comic.title)
-        }
+        CacheState.READY -> onOpenReader(row.comic.id)
+        else -> viewModel.startLoading(row.comic.id, row.comic.title)
     }
 }
 
@@ -287,85 +262,103 @@ fun LoadingDialog(
         CacheState.READY -> stringResource(R.string.loading_title_done)
         CacheState.FAILED -> stringResource(R.string.loading_title_failed)
     }
-
     val showProgress = progress.totalBytes > 0 && progress.state != CacheState.FAILED && progress.state != CacheState.READY
     val progressValue = if (showProgress) progress.downloadedBytes.toFloat() / progress.totalBytes.toFloat() else 0f
 
-    AlertDialog(
+    WindowDialog(
+        show = true,
+        title = progress.title,
+        summary = stateText,
         onDismissRequest = {
             if (progress.state == CacheState.FAILED) onDismiss()
-        },
-        title = {
-            Text(progress.title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        },
-        text = {
-            Column {
-                Text(stateText)
-                if (showProgress) {
-                    Spacer(Modifier.height(12.dp))
-                    LinearProgressIndicator(progress = { progressValue }, modifier = Modifier.fillMaxWidth())
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        "${FormatUtils.formatBytes(progress.downloadedBytes)} / ${FormatUtils.formatBytes(progress.totalBytes)}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                if (progress.state == CacheState.FAILED && progress.error != null) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        progress.error!!,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                }
-                if (progress.state == CacheState.DOWNLOADING || progress.state == CacheState.EXTRACTING || progress.state == CacheState.PENDING) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.please_wait), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            if (progress.state == CacheState.FAILED || progress.state == CacheState.READY) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
-            } else {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.background_loading)) }
-            }
-        },
-        dismissButton = {
-            if (progress.state == CacheState.DOWNLOADING || progress.state == CacheState.EXTRACTING || progress.state == CacheState.PENDING || progress.state == CacheState.DOWNLOADED) {
-                TextButton(onClick = {
-                    onCancel()
-                    onDismiss()
-                }) { Text(stringResource(R.string.cancel_loading), color = MaterialTheme.colorScheme.error) }
-            }
         }
-    )
+    ) {
+        Column {
+            if (showProgress) {
+                LinearProgressIndicator(
+                    progress = { progressValue },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "${FormatUtils.formatBytes(progress.downloadedBytes)} / ${FormatUtils.formatBytes(progress.totalBytes)}",
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                )
+            }
+            if (progress.state == CacheState.FAILED && progress.error != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    progress.error!!,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.error
+                )
+            }
+            if (progress.state in listOf(CacheState.DOWNLOADING, CacheState.EXTRACTING, CacheState.PENDING)) {
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(R.string.please_wait),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            if (progress.state in listOf(
+                    CacheState.DOWNLOADING, CacheState.EXTRACTING,
+                    CacheState.PENDING, CacheState.DOWNLOADED
+                )
+            ) {
+                TextButton(
+                    text = stringResource(R.string.cancel_loading),
+                    onClick = {
+                        onCancel()
+                        onDismiss()
+                    },
+                    colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            TextButton(
+                text = stringResource(
+                    if (progress.state == CacheState.FAILED || progress.state == CacheState.READY)
+                        R.string.close else R.string.background_loading
+                ),
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
 }
 
 @Composable
 private fun EmptyLibrary() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(Icons.Outlined.AutoStories, null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
+            SymbolIcon(
+                MiuixIcons.Symbol.Book,
+                null,
+                modifier = Modifier.size(64.dp),
+                tint = MiuixTheme.colorScheme.primary
+            )
             Spacer(Modifier.height(12.dp))
-            Text(stringResource(R.string.empty_library), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.empty_library), style = MiuixTheme.textStyles.title2)
             Spacer(Modifier.height(4.dp))
-            Text(stringResource(R.string.add_source_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                stringResource(R.string.add_source_hint),
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
         }
     }
 }
 
 @Composable
 private fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column {
             Box(
                 modifier = Modifier
@@ -380,12 +373,21 @@ private fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit
                         .build(),
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
-                    loading = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(24.dp)) } },
+                    loading = {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                        }
+                    },
                     error = {
-                        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.AutoStories, null, modifier = Modifier.size(40.dp))
-                            }
+                        Box(
+                            Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            SymbolIcon(
+                                MiuixIcons.Symbol.Book,
+                                null,
+                                modifier = Modifier.size(40.dp)
+                            )
                         }
                     },
                     modifier = Modifier.fillMaxSize()
@@ -394,15 +396,26 @@ private fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit
                     when (cache.state) {
                         CacheState.DOWNLOADING, CacheState.EXTRACTING -> {
                             Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.BottomEnd) {
-                                Surface(color = Color.Black.copy(alpha = 0.5f), shape = RoundedCornerShape(50)) {
-                                    Icon(Icons.Outlined.CloudDownload, null, tint = Color.White, modifier = Modifier.padding(6.dp).size(16.dp))
+                                Box(
+                                    Modifier
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(50))
+                                        .padding(6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    SymbolIcon(MiuixIcons.Symbol.CloudFill, null, tint = Color.White)
                                 }
                             }
                         }
                         CacheState.PENDING -> {
                             Box(Modifier.fillMaxSize().padding(8.dp), contentAlignment = Alignment.BottomEnd) {
-                                Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(50)) {
-                                    Icon(Icons.Outlined.CloudDownload, null, tint = Color.White, modifier = Modifier.padding(6.dp).size(16.dp))
+                                Box(
+                                    Modifier
+                                        .size(28.dp)
+                                        .clip(RoundedCornerShape(50)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    SymbolIcon(MiuixIcons.Symbol.CloudFill, null, tint = MiuixTheme.colorScheme.primary)
                                 }
                             }
                         }
@@ -413,10 +426,9 @@ private fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit
             Column(Modifier.padding(8.dp)) {
                 Text(
                     row.comic.title,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MiuixTheme.textStyles.body1,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    fontWeight = FontWeight.Medium
+                    overflow = TextOverflow.Ellipsis
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -425,15 +437,14 @@ private fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit
                 ) {
                     Text(
                         FormatUtils.formatBytes(row.comic.sizeBytes),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                     if (row.isFinished) {
                         Text(
                             stringResource(R.string.finished),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF4CAF50),
-                            fontWeight = FontWeight.Medium
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = Color(0xFF4CAF50)
                         )
                     }
                 }
@@ -442,13 +453,9 @@ private fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ComicListItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth()
-    ) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -467,26 +474,21 @@ private fun ComicListItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit
                     contentScale = ContentScale.Crop,
                     loading = {
                         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
+                            CircularProgressIndicator(modifier = Modifier.size(20.dp))
                         }
                     },
                     error = {
-                        Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.AutoStories, null)
-                            }
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            SymbolIcon(MiuixIcons.Symbol.Book, null)
                         }
                     },
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            Column(
-                modifier = Modifier.weight(1f).padding(start = 12.dp)
-            ) {
+            Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(
                     row.comic.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
+                    style = MiuixTheme.textStyles.subtitle,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -498,15 +500,14 @@ private fun ComicListItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit
                 ) {
                     Text(
                         FormatUtils.formatBytes(row.comic.sizeBytes),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
                     )
                     if (row.isFinished) {
                         Text(
                             stringResource(R.string.finished),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF4CAF50),
-                            fontWeight = FontWeight.Medium
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = Color(0xFF4CAF50)
                         )
                     }
                 }
@@ -514,11 +515,19 @@ private fun ComicListItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit
                     when (cache.state) {
                         CacheState.DOWNLOADING, CacheState.EXTRACTING -> {
                             Spacer(Modifier.height(4.dp))
-                            Text(stringResource(R.string.cache_loading), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                            Text(
+                                stringResource(R.string.cache_loading),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.primary
+                            )
                         }
                         CacheState.PENDING -> {
                             Spacer(Modifier.height(4.dp))
-                            Text(stringResource(R.string.cache_waiting), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                stringResource(R.string.cache_waiting),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            )
                         }
                         else -> Unit
                     }

@@ -10,9 +10,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -68,12 +65,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(
-                initialValue = AppSettings(ReadingMode.PAGED, true, false, true, false, true)
+                initialValue = AppSettings(ReadingMode.PAGED, true, false)
             )
-            val darkTheme = when {
-                settings.followSystemTheme -> isSystemInDarkTheme()
-                else -> settings.darkMode
-            }
 
             // 根据设置隐藏/显示系统最近任务中的预览图：
             // FLAG_SECURE 禁止截图/录屏；API33+ setRecentsScreenshotEnabled(false) 才是真正隐藏最近任务缩略图（应用仍保留在最近任务中）
@@ -82,14 +75,9 @@ class MainActivity : ComponentActivity() {
                 onDispose { applyRecentsPrivacy(false) }
             }
 
-            KaguyaTheme(
-                darkTheme = darkTheme,
-                dynamicColor = settings.dynamicColor
-            ) {
+            KaguyaTheme {
                 CompositionLocalProvider(LocalSpacing provides Spacing()) {
-                    Surface(modifier = Modifier.fillMaxSize()) {
-                        KaguyaApp()
-                    }
+                    KaguyaApp()
                 }
             }
         }

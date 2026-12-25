@@ -1,18 +1,7 @@
 package com.kaguya.comicsviewer.ui
 
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -21,12 +10,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
+import kotlinx.serialization.Serializable
+import top.yukonga.miuix.kmp.basic.NavigationBar
+import top.yukonga.miuix.kmp.basic.NavigationBarItem
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Book
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.Recent
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavKey
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.toImageVector
 import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.ui.library.LibraryScreen
 import com.kaguya.comicsviewer.ui.library.RecentScreen
@@ -34,80 +31,92 @@ import com.kaguya.comicsviewer.ui.reader.ReaderScreen
 import com.kaguya.comicsviewer.ui.settings.SettingsScreen
 import com.kaguya.comicsviewer.ui.sources.SourcesScreen
 
-sealed class Tab(val route: String, val label: Int, val icon: ImageVector) {
-    data object Library : Tab("library", R.string.tab_library, Icons.Outlined.AutoStories)
-    data object Recent : Tab("recent", R.string.tab_recent, Icons.Outlined.History)
-    data object Sources : Tab("sources", R.string.tab_sources, Icons.Outlined.Folder)
-    data object Settings : Tab("settings", R.string.tab_settings, Icons.Outlined.Settings)
+@Serializable
+sealed interface Route : NavKey {
+    @Serializable data object Library : Route
+    @Serializable data object Recent : Route
+    @Serializable data object Sources : Route
+    @Serializable data object Settings : Route
+    @Serializable data class Reader(val comicId: Long) : Route
 }
+
+private data class TabItem(
+    val route: Route,
+    val label: Int,
+    val icon: ImageVector
+)
 
 @Composable
 fun KaguyaApp() {
-    val nav = rememberNavController()
-    val backStack by nav.currentBackStackEntryAsState()
+    val backStack = rememberNavBackStack(Route.Library)
+    val current = backStack.lastOrNull() ?: Route.Library
 
     // 点击已选中的 Tab 时自增，用于通知对应页面滚动到顶部
     var scrollToTopSignal by remember { mutableLongStateOf(0L) }
 
-    val tabRoutes = listOf(Tab.Library, Tab.Recent, Tab.Sources, Tab.Settings)
-    val showBar = backStack?.destination?.route in tabRoutes.map { it.route }
+    val tabs = remember {
+        listOf(
+            TabItem(Route.Library, R.string.tab_library, MiuixIcons.Symbol.Book.toImageVector(SymbolWeights.Regular)),
+            TabItem(Route.Recent, R.string.tab_recent, MiuixIcons.Symbol.Recent.toImageVector(SymbolWeights.Regular)),
+            TabItem(Route.Sources, R.string.tab_sources, MiuixIcons.Symbol.Folder.toImageVector(SymbolWeights.Regular)),
+            TabItem(Route.Settings, R.string.tab_settings, MiuixIcons.Symbol.Settings.toImageVector(SymbolWeights.Regular))
+        )
+    }
+    val showBar = current !is Route.Reader
+    val selectedTab = tabs.find { it.route::class == current::class }
+
+    fun switchTab(target: Route) {
+        if (current == target) {
+            scrollToTopSignal++
+        } else {
+            // 保留一个主 Tab 栈：点击新 Tab 回到主界面并替换栈顶
+            backStack.clear()
+            backStack.add(target)
+        }
+    }
 
     Scaffold(
         bottomBar = {
             if (showBar) {
                 NavigationBar {
-                    tabRoutes.forEach { tab ->
-                        val selected = backStack?.destination?.hierarchy?.any { it.route == tab.route } == true
+                    tabs.forEach { tab ->
                         NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (selected) {
-                                    // 已在当前 Tab，触发滚动到顶部
-                                    scrollToTopSignal++
-                                } else {
-                                    nav.navigate(tab.route) {
-                                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
-                            },
-                            icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(stringResource(tab.label)) }
+                            selected = selectedTab?.route == tab.route,
+                            onClick = { switchTab(tab.route) },
+                            icon = tab.icon,
+                            label = stringResource(tab.label)
                         )
                     }
                 }
             }
         }
     ) { padding ->
-        AppNavHost(nav, padding, scrollToTopSignal)
-    }
-}
-
-@Composable
-private fun AppNavHost(
-    nav: androidx.navigation.NavHostController,
-    padding: PaddingValues,
-    scrollToTopSignal: Long
-) {
-    NavHost(
-        navController = nav,
-        startDestination = Tab.Library.route,
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(padding)
-    ) {
-        composable(Tab.Library.route) { LibraryScreen(nav, scrollToTopSignal) }
-        composable(Tab.Recent.route) { RecentScreen(nav, scrollToTopSignal) }
-        composable(Tab.Sources.route) { SourcesScreen(nav) }
-        composable(Tab.Settings.route) { SettingsScreen(nav) }
-        composable(
-            route = "reader/{comicId}",
-            arguments = listOf(androidx.navigation.navArgument("comicId") { type = androidx.navigation.NavType.LongType })
-        ) { entry ->
-            val id = entry.arguments?.getLong("comicId") ?: 0L
-            androidx.compose.runtime.key("reader_$id") {
-                ReaderScreen(comicId = id, onBack = { nav.popBackStack() })
+        NavDisplay(
+            backStack = backStack,
+            onBack = { backStack.removeLastOrNull() },
+            modifier = Modifier
+                .fillMaxSize()
+                .then(if (showBar) Modifier.padding(bottom = padding.calculateBottomPadding()) else Modifier)
+        ) {
+            entry<Route.Library> {
+                LibraryScreen(
+                    onOpenReader = { id -> backStack.add(Route.Reader(id)) },
+                    scrollToTopSignal = scrollToTopSignal
+                )
+            }
+            entry<Route.Recent> {
+                RecentScreen(
+                    onOpenReader = { id -> backStack.add(Route.Reader(id)) },
+                    scrollToTopSignal = scrollToTopSignal
+                )
+            }
+            entry<Route.Sources> { SourcesScreen() }
+            entry<Route.Settings> { SettingsScreen() }
+            entry<Route.Reader> { route ->
+                ReaderScreen(
+                    comicId = route.comicId,
+                    onBack = { backStack.removeLastOrNull() }
+                )
             }
         }
     }

@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +64,7 @@ fun AdaptiveScrollbar(
     val thumbTopPx = (scrollOffsetPx / totalScrollable * maxThumbTop).coerceIn(0f, maxThumbTop)
     val effectiveTopPx = if (dragging) (dragStartTop + dragAccum).coerceIn(0f, maxThumbTop) else thumbTopPx
 
-    val thumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dragging) 0.85f else 0.5f)
+    val thumbColor = MiuixTheme.colorScheme.onSurface.copy(alpha = if (dragging) 0.85f else 0.5f)
     val thumbHeightDp = Dp(thumbHeightPx / density.density)
     val thumbTopDp = Dp(effectiveTopPx / density.density)
 
@@ -137,7 +137,7 @@ fun AdaptiveScrollbar(
     val thumbTopPx = (scrollOffsetPx / totalScrollable * maxThumbTop).coerceIn(0f, maxThumbTop)
     val effectiveTopPx = if (dragging) (dragStartTop + dragAccum).coerceIn(0f, maxThumbTop) else thumbTopPx
 
-    val thumbColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (dragging) 0.85f else 0.5f)
+    val thumbColor = MiuixTheme.colorScheme.onSurface.copy(alpha = if (dragging) 0.85f else 0.5f)
     val thumbHeightDp = Dp(thumbHeightPx / density.density)
     val thumbTopDp = Dp(effectiveTopPx / density.density)
 

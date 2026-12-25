@@ -1,6 +1,5 @@
 package com.kaguya.comicsviewer.ui.reader
 
-import com.kaguya.comicsviewer.R
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -27,20 +26,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.SwapHoriz
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -60,26 +45,39 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
+import com.kaguya.comicsviewer.R
+import com.kaguya.comicsviewer.ui.components.SymbolIcon
+import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
 import com.kaguya.comicsviewer.domain.model.ComicPage
 import com.kaguya.comicsviewer.domain.model.ReadingMode
 import kotlinx.coroutines.flow.distinctUntilChanged
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.SwapSmallWindows
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 import java.io.File
 
 @Composable
 fun ReaderScreen(
     comicId: Long,
     onBack: () -> Unit,
-    viewModel: ReaderViewModel = hiltViewModel()
+    viewModel: ReaderViewModel = kaguyaHiltViewModel()
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val activity = context as? ComponentActivity
 
-    // 保持屏幕常亮
     DisposableEffect(state.keepScreenOn) {
         activity?.window?.let { w ->
             if (state.keepScreenOn) w.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -90,16 +88,29 @@ fun ReaderScreen(
 
     var showOverlay by remember { mutableStateOf(false) }
     var showJumpDialog by remember { mutableStateOf(false) }
+    val readerBackground = Color.Black
+    val overlayText = Color.White
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(readerBackground)
     ) {
         when {
             state.isLoading -> LoadingState()
-            state.error != null -> ErrorState(error = state.error!!, onRetry = viewModel::retry, onBack = onBack)
-            state.pages.isEmpty() -> EmptyState(onRetry = viewModel::retry, onBack = onBack)
+            state.error != null -> ErrorState(
+                error = state.error!!,
+                onRetry = viewModel::retry,
+                onBack = onBack,
+                background = readerBackground,
+                textColor = overlayText
+            )
+            state.pages.isEmpty() -> EmptyState(
+                onRetry = viewModel::retry,
+                onBack = onBack,
+                background = readerBackground,
+                textColor = overlayText
+            )
             else -> {
                 when (state.mode) {
                     ReadingMode.PAGED -> PagedReader(
@@ -127,7 +138,6 @@ fun ReaderScreen(
         }
 
         if (showOverlay && state.pages.isNotEmpty() && !state.isLoading) {
-            // 顶部半透明栏
             Box(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -137,12 +147,12 @@ fun ReaderScreen(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, null, tint = Color.White)
+                        SymbolIcon(MiuixIcons.Symbol.Back, null, tint = Color.White)
                     }
                     Text(
                         state.comic?.title.orEmpty(),
                         color = Color.White,
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MiuixTheme.textStyles.subtitle,
                         modifier = Modifier.weight(1f)
                     )
                     IconButton(onClick = {
@@ -159,11 +169,10 @@ fun ReaderScreen(
                         }
                         Toast.makeText(context, context.getString(R.string.current_mode, modeName), Toast.LENGTH_SHORT).show()
                     }) {
-                        Icon(Icons.Outlined.SwapHoriz, null, tint = Color.White)
+                        SymbolIcon(MiuixIcons.Symbol.SwapSmallWindows, null, tint = Color.White)
                     }
                 }
             }
-            // 底部页码（点击可跳转）
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -180,7 +189,7 @@ fun ReaderScreen(
                     Text(
                         stringResource(R.string.page_indicator_click, state.page + 1, state.pages.size),
                         color = Color.White,
-                        style = MaterialTheme.typography.bodySmall
+                        style = MiuixTheme.textStyles.footnote1
                     )
                 }
             }
@@ -208,32 +217,35 @@ private fun JumpDialog(
     onConfirm: (Int) -> Unit
 ) {
     var text by remember { mutableStateOf(current.toString()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.jump_title)) },
-        text = {
-            Column {
-                Text(stringResource(R.string.jump_total, total), style = MaterialTheme.typography.bodySmall)
-                Spacer(Modifier.size(8.dp))
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { text = it.filter { c -> c.isDigit() } },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
+    WindowDialog(
+        show = true,
+        title = stringResource(R.string.jump_title),
+        summary = stringResource(R.string.jump_total, total),
+        onDismissRequest = onDismiss
+    ) {
+        TextField(
+            value = text,
+            onValueChange = { text = it.filter { c -> c.isDigit() } },
+            label = stringResource(R.string.jump_title),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.size(8.dp))
+        TextButton(
+            text = stringResource(R.string.jump),
+            onClick = {
                 val target = text.toIntOrNull()?.coerceIn(1, total) ?: current
                 onConfirm(target)
-            }) { Text(stringResource(R.string.jump)) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
-        }
-    )
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+        TextButton(
+            text = stringResource(R.string.cancel),
+            onClick = onDismiss,
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }
 
 @Composable
@@ -257,7 +269,6 @@ private fun PagedReader(
             onPageChange(p)
         }
     }
-    // 响应跳转事件
     LaunchedEffect(Unit) {
         viewModel.jumpEvent.collect { target ->
             pagerState.scrollToPage(target)
@@ -297,7 +308,6 @@ private fun VerticalPagedReader(
             onPageChange(p)
         }
     }
-    // 响应跳转事件
     LaunchedEffect(Unit) {
         viewModel.jumpEvent.collect { target ->
             pagerState.scrollToPage(target)
@@ -333,7 +343,6 @@ private fun ContinuousReader(
             onPageChange(p)
         }
     }
-    // 响应跳转事件
     LaunchedEffect(Unit) {
         viewModel.jumpEvent.collect { target ->
             listState.scrollToItem(target)
@@ -360,7 +369,6 @@ private fun PageView(page: ComicPage, zoomEnabled: Boolean = false) {
     var scale by remember { mutableStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
 
-    // 遮罩隐藏时重置缩放和平移
     LaunchedEffect(zoomEnabled) {
         if (!zoomEnabled) {
             scale = 1f
@@ -397,7 +405,12 @@ private fun PageView(page: ComicPage, zoomEnabled: Boolean = false) {
             model = model,
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            loading = { CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(28.dp), color = Color.White.copy(alpha = 0.5f)) },
+            loading = {
+                InfiniteProgressIndicator(
+                    modifier = Modifier.size(28.dp),
+                    color = Color.White.copy(alpha = 0.5f)
+                )
+            },
             error = { Text(stringResource(R.string.load_failed), color = Color.White) },
             modifier = Modifier
                 .fillMaxSize()
@@ -412,24 +425,26 @@ private fun PageView(page: ComicPage, zoomEnabled: Boolean = false) {
 }
 
 @Composable
-private fun EmptyState(onRetry: () -> Unit = {}, onBack: () -> Unit = {}) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+private fun EmptyState(
+    onRetry: () -> Unit = {},
+    onBack: () -> Unit = {},
+    background: Color = Color.Black,
+    textColor: Color = Color.White
+) {
+    Box(Modifier.fillMaxSize().background(background), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.no_pages), color = Color.White)
+            Text(stringResource(R.string.no_pages), color = textColor)
             Spacer(Modifier.size(8.dp))
-            Text(
-                stringResource(R.string.no_pages_hint),
-                color = Color.White.copy(alpha = 0.6f)
-            )
+            Text(stringResource(R.string.no_pages_hint), color = textColor.copy(alpha = 0.6f))
             Spacer(Modifier.size(16.dp))
             Row {
-                OutlinedButton(onClick = onBack) {
-                    Text(stringResource(R.string.back), color = Color.White)
-                }
+                TextButton(
+                    text = stringResource(R.string.back),
+                    onClick = onBack,
+                    colors = ButtonDefaults.textButtonColors(textColor = textColor)
+                )
                 Spacer(Modifier.width(12.dp))
-                Button(onClick = onRetry) {
-                    Text(stringResource(R.string.retry))
-                }
+                Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
             }
         }
     }
@@ -437,9 +452,9 @@ private fun EmptyState(onRetry: () -> Unit = {}, onBack: () -> Unit = {}) {
 
 @Composable
 private fun LoadingState() {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(40.dp))
+            InfiniteProgressIndicator(modifier = Modifier.size(40.dp), color = Color.White)
             Spacer(Modifier.size(12.dp))
             Text(stringResource(R.string.loading), color = Color.White.copy(alpha = 0.7f))
         }
@@ -447,26 +462,26 @@ private fun LoadingState() {
 }
 
 @Composable
-private fun ErrorState(error: String, onRetry: () -> Unit, onBack: () -> Unit) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+private fun ErrorState(
+    error: String,
+    onRetry: () -> Unit,
+    onBack: () -> Unit,
+    background: Color = Color.Black,
+    textColor: Color = Color.White
+) {
+    Box(Modifier.fillMaxSize().background(background), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(stringResource(R.string.load_failed), color = Color.White, style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.load_failed), color = textColor, style = MiuixTheme.textStyles.title2)
             Spacer(Modifier.size(8.dp))
-            Text(error, color = Color.White.copy(alpha = 0.6f), style = MaterialTheme.typography.bodyMedium)
+            Text(error, color = textColor.copy(alpha = 0.6f), style = MiuixTheme.textStyles.body1)
             Spacer(Modifier.size(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = onBack,
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = 0.15f))
-                ) {
-                    Text(stringResource(R.string.back), color = Color.White)
-                }
-                Button(onClick = onRetry) {
-                    Text(stringResource(R.string.retry))
-                }
+                    colors = ButtonDefaults.buttonColors(color = Color.White.copy(alpha = 0.15f))
+                ) { Text(stringResource(R.string.back), color = textColor) }
+                Button(onClick = onRetry) { Text(stringResource(R.string.retry)) }
             }
         }
     }
 }
-
-

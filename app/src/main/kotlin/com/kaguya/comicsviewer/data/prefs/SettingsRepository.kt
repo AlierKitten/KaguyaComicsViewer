@@ -13,9 +13,6 @@ data class AppSettings(
     val readingMode: ReadingMode,
     val keepScreenOn: Boolean,
     val autoMarkRead: Boolean,
-    val followSystemTheme: Boolean = true,
-    val darkMode: Boolean = false,
-    val dynamicColor: Boolean = true,
     val libraryDisplayMode: Int = 0,
     val showCovers: Boolean = true,
     val indexCoverOnScan: Boolean = true,
@@ -33,9 +30,6 @@ class SettingsRepository @Inject constructor() {
     private val keyReadingMode = "reading_mode"
     private val keyKeepScreenOn = "keep_screen_on"
     private val keyAutoMarkRead = "auto_mark_read"
-    private val keyFollowSystemTheme = "follow_system_theme"
-    private val keyDarkMode = "dark_mode"
-    private val keyDynamicColor = "dynamic_color"
     private val keyLibraryDisplayMode = "library_display_mode"
     private val keyShowCovers = "show_covers"
     private val keyIndexCoverOnScan = "index_cover_on_scan"
@@ -49,9 +43,6 @@ class SettingsRepository @Inject constructor() {
             ?: ReadingMode.PAGED,
         keepScreenOn = kv.decodeBool(keyKeepScreenOn, true),
         autoMarkRead = kv.decodeBool(keyAutoMarkRead, false),
-        followSystemTheme = kv.decodeBool(keyFollowSystemTheme, true),
-        darkMode = kv.decodeBool(keyDarkMode, false),
-        dynamicColor = kv.decodeBool(keyDynamicColor, true),
         libraryDisplayMode = kv.decodeInt(keyLibraryDisplayMode, 0),
         showCovers = kv.decodeBool(keyShowCovers, true),
         indexCoverOnScan = kv.decodeBool(keyIndexCoverOnScan, true),
@@ -81,21 +72,6 @@ class SettingsRepository @Inject constructor() {
 
     fun setAutoMarkRead(enabled: Boolean) {
         kv.encode(keyAutoMarkRead, enabled)
-        emit()
-    }
-
-    fun setFollowSystemTheme(enabled: Boolean) {
-        kv.encode(keyFollowSystemTheme, enabled)
-        emit()
-    }
-
-    fun setDarkMode(enabled: Boolean) {
-        kv.encode(keyDarkMode, enabled)
-        emit()
-    }
-
-    fun setDynamicColor(enabled: Boolean) {
-        kv.encode(keyDynamicColor, enabled)
         emit()
     }
 
