@@ -1,9 +1,11 @@
 package com.kaguya.comicsviewer.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,6 +20,7 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
@@ -29,6 +32,7 @@ import top.yukonga.miuix.kmp.nav.core.NavKey
 import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
 import top.yukonga.miuix.kmp.symbol.SymbolWeights
 import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.theme.MiuixTheme
 import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.ui.library.LibraryScreen
 import com.kaguya.comicsviewer.ui.library.RecentScreen
@@ -55,7 +59,7 @@ private data class TabItem(
 fun KaguyaApp() {
     val backStack = rememberNavBackStack(Route.Library)
     val current = backStack.lastOrNull() ?: Route.Library
-    val backdrop = rememberLayerBackdrop()
+    val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.background)
 
     // 点击已选中的 Tab 时自增，用于通知对应页面滚动到顶部
     var scrollToTopSignal by remember { mutableLongStateOf(0L) }
@@ -89,53 +93,53 @@ fun KaguyaApp() {
         )
     }
 
-    Scaffold(
-        bottomBar = {
+    Scaffold { _ ->
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop)
+                    .background(MiuixTheme.colorScheme.surface)
+            ) {
+                NavDisplay(
+                    backStack = backStack,
+                    onBack = { backStack.removeLastOrNull() },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    entry<Route.Library> {
+                        LibraryScreen(
+                            onOpenReader = { id -> backStack.add(Route.Reader(id)) },
+                            scrollToTopSignal = scrollToTopSignal
+                        )
+                    }
+                    entry<Route.Recent> {
+                        RecentScreen(
+                            onOpenReader = { id -> backStack.add(Route.Reader(id)) },
+                            scrollToTopSignal = scrollToTopSignal
+                        )
+                    }
+                    entry<Route.Sources> { SourcesScreen() }
+                    entry<Route.Settings> { SettingsScreen() }
+                    entry<Route.Reader> { route ->
+                        ReaderScreen(
+                            comicId = route.comicId,
+                            onBack = { backStack.removeLastOrNull() }
+                        )
+                    }
+                }
+            }
             if (showBar) {
                 GlassNavigationBar(
                     items = glassItems,
                     selectedIndex = selectedIndex,
                     onSelect = { switchTab(it) },
                     backdrop = backdrop,
+                    material = GlassNavigationBarDefaults.material().copy(blurRadius = 28.dp),
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp),
                 )
-            }
-        }
-    ) { padding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .layerBackdrop(backdrop)
-        ) {
-            NavDisplay(
-                backStack = backStack,
-                onBack = { backStack.removeLastOrNull() },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (showBar) Modifier.padding(bottom = padding.calculateBottomPadding()) else Modifier)
-            ) {
-                entry<Route.Library> {
-                    LibraryScreen(
-                        onOpenReader = { id -> backStack.add(Route.Reader(id)) },
-                        scrollToTopSignal = scrollToTopSignal
-                    )
-                }
-                entry<Route.Recent> {
-                    RecentScreen(
-                        onOpenReader = { id -> backStack.add(Route.Reader(id)) },
-                        scrollToTopSignal = scrollToTopSignal
-                    )
-                }
-                entry<Route.Sources> { SourcesScreen() }
-                entry<Route.Settings> { SettingsScreen() }
-                entry<Route.Reader> { route ->
-                    ReaderScreen(
-                        comicId = route.comicId,
-                        onBack = { backStack.removeLastOrNull() }
-                    )
-                }
             }
         }
     }

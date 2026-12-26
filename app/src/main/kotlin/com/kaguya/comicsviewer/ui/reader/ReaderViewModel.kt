@@ -3,7 +3,6 @@ package com.kaguya.comicsviewer.ui.reader
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.util.Log
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kaguya.comicsviewer.data.cache.PageImageCache
@@ -49,11 +48,10 @@ class ReaderViewModel @Inject constructor(
     private val saveProgress: SaveProgressUseCase,
     private val cacheDirs: CacheDirectories,
     private val pageCache: PageImageCache,
-    private val extractor: ArchiveExtractor,
-    private val savedState: SavedStateHandle
+    private val extractor: ArchiveExtractor
 ) : ViewModel() {
 
-    private val comicId: Long = savedState.get<Long>("comicId") ?: 0L
+    private var comicId: Long = -1L
 
     private val _state = MutableStateFlow(ReaderUiState())
 
@@ -68,7 +66,10 @@ class ReaderViewModel @Inject constructor(
         _state.value = _state.value.copy(isLoading = false, error = throwable.message ?: "未知错误")
     }
 
-    init {
+    /** 由 ReaderScreen 传入路由 comicId 并触发加载（Miuix NavDisplay 不注入 SavedStateHandle 参数）。 */
+    fun load(comicId: Long) {
+        if (this.comicId == comicId) return
+        this.comicId = comicId
         loadComic()
     }
 

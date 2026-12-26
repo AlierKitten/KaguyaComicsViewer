@@ -2,6 +2,7 @@ package com.kaguya.comicsviewer.ui.sources
 
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -43,8 +44,11 @@ import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.data.source.smb.SmbClient
 import com.kaguya.comicsviewer.domain.model.ComicSource
 import com.kaguya.comicsviewer.domain.model.ComicSourceType
+import com.kaguya.comicsviewer.ui.components.DialogAction
+import com.kaguya.comicsviewer.ui.components.DialogActionRow
 import com.kaguya.comicsviewer.ui.components.SymbolIcon
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
+import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
 import com.kaguya.comicsviewer.util.NearbyDevicePermission
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
@@ -60,7 +64,11 @@ import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -87,6 +95,7 @@ fun SourcesScreen(
     var pendingLocalName by remember { mutableStateOf<String?>(null) }
     var renameTarget by remember { mutableStateOf<ComicSource?>(null) }
     val scrollBehavior = MiuixScrollBehavior()
+    val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
 
     LaunchedEffect(Unit) {
         viewModel.toastEvents.collect { event ->
@@ -120,17 +129,19 @@ fun SourcesScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            GlassTopAppBar(
                 title = stringResource(R.string.sources_title),
+                progressiveBlur = true,
+                backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
                 actions = {
                     if (isIndexing) {
-                        IconButton(onClick = { viewModel.cancelIndexing() }, enabled = !stopping) {
+                        GlassIconButton(onClick = { if (!stopping) viewModel.cancelIndexing() }) {
                             if (stopping) InfiniteProgressIndicator(modifier = Modifier.size(20.dp))
                             else SymbolIcon(MiuixIcons.Symbol.Pause, stringResource(R.string.stop_indexing))
                         }
                     } else {
-                        IconButton(onClick = { viewModel.scanAllEnabled() }) {
+                        GlassIconButton(onClick = { viewModel.scanAllEnabled() }) {
                             SymbolIcon(MiuixIcons.Symbol.Refresh, stringResource(R.string.refresh_all))
                         }
                     }
@@ -138,7 +149,11 @@ fun SourcesScreen(
             )
         },
         floatingActionButton = {
-            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(bottom = FloatingNavigationBarSpace)
+            ) {
                 FloatingActionButton(
                     onClick = {
                         pendingLocalName = context.getString(R.string.source_type_local) + " ${sources.size + 1}"
@@ -170,7 +185,14 @@ fun SourcesScreen(
         }
     ) { padding ->
         if (sources.isEmpty()) {
-            Box(Modifier.padding(padding).fillMaxSize(), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .padding(padding)
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop)
+                    .background(MiuixTheme.colorScheme.surface),
+                contentAlignment = Alignment.Center
+            ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     SymbolIcon(
                         MiuixIcons.Symbol.Folder,
@@ -190,9 +212,13 @@ fun SourcesScreen(
             }
         } else {
             LazyColumn(
-                contentPadding = PaddingValues(16.dp),
+                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + FloatingNavigationBarSpace),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.padding(padding).nestedScroll(scrollBehavior.nestedScrollConnection)
+                modifier = Modifier
+                    .padding(padding)
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
+                    .layerBackdrop(backdrop)
+                    .background(MiuixTheme.colorScheme.surface)
             ) {
                 items(sources, key = { it.source.id }) { row ->
                     SourceItem(
@@ -315,16 +341,17 @@ private fun RenameSourceDialog(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(12.dp))
-            TextButton(
-                text = stringResource(R.string.save),
-                enabled = name.trim().isNotBlank() && name.trim() != currentName,
-                onClick = { onConfirm(name) },
-                modifier = Modifier.fillMaxWidth()
-            )
-            TextButton(
-                text = stringResource(R.string.cancel),
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth()
+            DialogActionRow(
+                DialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = onDismiss
+                ),
+                DialogAction(
+                    text = stringResource(R.string.save),
+                    role = GlassDialogButtonRole.Primary,
+                    enabled = name.trim().isNotBlank() && name.trim() != currentName,
+                    onClick = { onConfirm(name) }
+                )
             )
         }
     }
@@ -588,24 +615,25 @@ private fun SmbDialog(
                 }
             }
         }
-        TextButton(
-            text = stringResource(R.string.save),
-            enabled = connected && share.isNotBlank(),
-            onClick = {
-                val fullHost = if (port.isNotBlank() && port != "445") "$host:$port" else host
-                val pathStr = currentPath.joinToString("/").ifBlank { null }
-                onConfirm(
-                    name.ifBlank { "$host/$share" },
-                    fullHost, share, pathStr,
-                    user.ifBlank { null }, pass.ifBlank { null }, null
-                )
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-        TextButton(
-            text = stringResource(R.string.cancel),
-            onClick = onDismiss,
-            modifier = Modifier.fillMaxWidth()
+        DialogActionRow(
+            DialogAction(
+                text = stringResource(R.string.cancel),
+                onClick = onDismiss
+            ),
+            DialogAction(
+                text = stringResource(R.string.save),
+                role = GlassDialogButtonRole.Primary,
+                enabled = connected && share.isNotBlank(),
+                onClick = {
+                    val fullHost = if (port.isNotBlank() && port != "445") "$host:$port" else host
+                    val pathStr = currentPath.joinToString("/").ifBlank { null }
+                    onConfirm(
+                        name.ifBlank { "$host/$share" },
+                        fullHost, share, pathStr,
+                        user.ifBlank { null }, pass.ifBlank { null }, null
+                    )
+                }
+            )
         )
     }
 }

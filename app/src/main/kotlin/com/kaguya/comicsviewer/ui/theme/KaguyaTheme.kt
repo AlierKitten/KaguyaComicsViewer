@@ -17,6 +17,9 @@ import top.yukonga.miuix.kmp.theme.ThemeController
 
 val LocalSpacing = staticCompositionLocalOf { Spacing() }
 
+/** 悬浮玻璃导航栏占据的底部空间，供页面列表留白使用。 */
+val FloatingNavigationBarSpace = 88.dp
+
 data class Spacing(
     val xs: Dp = 4.dp,
     val sm: Dp = 8.dp,

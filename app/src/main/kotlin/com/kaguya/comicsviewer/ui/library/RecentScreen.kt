@@ -1,6 +1,7 @@
 package com.kaguya.comicsviewer.ui.library
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +39,7 @@ import com.kaguya.comicsviewer.domain.model.CacheState
 import com.kaguya.comicsviewer.ui.components.AdaptiveScrollbar
 import com.kaguya.comicsviewer.ui.components.SymbolIcon
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
+import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
 import com.kaguya.comicsviewer.util.ToastEvent
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
@@ -47,7 +49,10 @@ import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.Delete
@@ -68,6 +73,7 @@ fun RecentScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val scrollBehavior = MiuixScrollBehavior()
+    val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
 
     LaunchedEffect(scrollToTopSignal) {
         if (scrollToTopSignal > 0) scope.launch { listState.scrollToItem(0) }
@@ -104,11 +110,13 @@ fun RecentScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            GlassTopAppBar(
                 title = stringResource(R.string.tab_recent),
+                progressiveBlur = true,
+                backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    IconButton(onClick = { viewModel.clearProgress() }) {
+                    GlassIconButton(onClick = { viewModel.clearProgress() }) {
                         SymbolIcon(MiuixIcons.Symbol.Delete, stringResource(R.string.clear_history))
                     }
                 }
@@ -117,7 +125,11 @@ fun RecentScreen(
     ) { padding ->
         if (state.recent.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxSize().padding(padding),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .layerBackdrop(backdrop)
+                    .background(MiuixTheme.colorScheme.surface),
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -138,11 +150,17 @@ fun RecentScreen(
                 }
             }
         } else {
-            Box(Modifier.fillMaxSize().padding(padding)) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .layerBackdrop(backdrop)
+                    .background(MiuixTheme.colorScheme.surface)
+            ) {
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + FloatingNavigationBarSpace),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(state.recent, key = { it.comic.id }) { row ->

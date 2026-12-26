@@ -1,6 +1,7 @@
 package com.kaguya.comicsviewer.ui.library
 
 import android.widget.Toast
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,11 +47,13 @@ import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.domain.model.CacheState
 import com.kaguya.comicsviewer.domain.model.ComicSortField
 import com.kaguya.comicsviewer.ui.components.AdaptiveScrollbar
+import com.kaguya.comicsviewer.ui.components.DialogAction
+import com.kaguya.comicsviewer.ui.components.DialogActionRow
 import com.kaguya.comicsviewer.ui.components.SymbolIcon
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
+import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
 import com.kaguya.comicsviewer.util.FormatUtils
 import kotlinx.coroutines.launch
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.DropdownEntry
@@ -60,8 +63,10 @@ import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.Clear
@@ -71,6 +76,7 @@ import top.yukonga.miuix.kmp.icon.symbol.ListView
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Sort1
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
@@ -89,6 +95,7 @@ fun LibraryScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val scrollBehavior = MiuixScrollBehavior()
+    val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
 
     LaunchedEffect(scrollToTopSignal) {
         if (scrollToTopSignal > 0) {
@@ -117,8 +124,10 @@ fun LibraryScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            GlassTopAppBar(
                 title = stringResource(R.string.tab_library),
+                progressiveBlur = true,
+                backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
                 actions = {
                     val sortEntry = remember(state.sortField, state.sortAscending) {
@@ -146,14 +155,14 @@ fun LibraryScreen(
                     OverlayIconDropdownMenu(entry = sortEntry) {
                         SymbolIcon(MiuixIcons.Symbol.Sort1, stringResource(R.string.sort))
                     }
-                    IconButton(onClick = { viewModel.toggleDisplayMode() }) {
+                    GlassIconButton(onClick = { viewModel.toggleDisplayMode() }) {
                         SymbolIcon(
                             if (state.displayMode == LibraryDisplayMode.GRID)
                                 MiuixIcons.Symbol.ListView else MiuixIcons.Symbol.GridView,
                             stringResource(R.string.toggle_view)
                         )
                     }
-                    IconButton(onClick = { viewModel.scanAll() }) {
+                    GlassIconButton(onClick = { viewModel.scanAll() }) {
                         if (state.isScanning) {
                             CircularProgressIndicator(modifier = Modifier.size(20.dp))
                         } else {
@@ -164,7 +173,14 @@ fun LibraryScreen(
             )
         }
     ) { padding ->
-        Column(modifier = Modifier.padding(padding).fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection)) {
+        Column(
+            modifier = Modifier
+                .padding(padding)
+                .fillMaxSize()
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .layerBackdrop(backdrop)
+                .background(MiuixTheme.colorScheme.surface)
+        ) {
             top.yukonga.miuix.kmp.basic.TextField(
                 value = state.query,
                 onValueChange = viewModel::setQuery,
@@ -188,7 +204,7 @@ fun LibraryScreen(
                     LazyVerticalGrid(
                         state = gridState,
                         columns = GridCells.Adaptive(120.dp),
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + FloatingNavigationBarSpace),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize()
@@ -208,7 +224,7 @@ fun LibraryScreen(
                 Box(Modifier.fillMaxSize()) {
                     LazyColumn(
                         state = listState,
-                        contentPadding = PaddingValues(16.dp),
+                        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + FloatingNavigationBarSpace),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier.fillMaxSize()
                     ) {
@@ -311,29 +327,34 @@ fun LoadingDialog(
                 }
             }
             Spacer(Modifier.height(12.dp))
-            if (progress.state in listOf(
-                    CacheState.DOWNLOADING, CacheState.EXTRACTING,
-                    CacheState.PENDING, CacheState.DOWNLOADED
-                )
-            ) {
-                TextButton(
-                    text = stringResource(R.string.cancel_loading),
-                    onClick = {
-                        onCancel()
-                        onDismiss()
-                    },
-                    colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
-                    modifier = Modifier.fillMaxWidth()
+            val actions = buildList {
+                if (progress.state in listOf(
+                        CacheState.DOWNLOADING, CacheState.EXTRACTING,
+                        CacheState.PENDING, CacheState.DOWNLOADED
+                    )
+                ) {
+                    add(
+                        DialogAction(
+                            text = stringResource(R.string.cancel_loading),
+                            role = GlassDialogButtonRole.Destructive,
+                            onClick = {
+                                onCancel()
+                                onDismiss()
+                            }
+                        )
+                    )
+                }
+                add(
+                    DialogAction(
+                        text = stringResource(
+                            if (progress.state == CacheState.FAILED || progress.state == CacheState.READY)
+                                R.string.close else R.string.background_loading
+                        ),
+                        onClick = onDismiss
+                    )
                 )
             }
-            TextButton(
-                text = stringResource(
-                    if (progress.state == CacheState.FAILED || progress.state == CacheState.READY)
-                        R.string.close else R.string.background_loading
-                ),
-                onClick = onDismiss,
-                modifier = Modifier.fillMaxWidth()
-            )
+            DialogActionRow(*actions.toTypedArray())
         }
     }
 }

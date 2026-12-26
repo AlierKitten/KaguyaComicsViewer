@@ -2,6 +2,7 @@ package com.kaguya.comicsviewer.ui.settings
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,20 +23,23 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.kaguya.comicsviewer.BuildConfig
 import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.domain.model.ReadingMode
+import com.kaguya.comicsviewer.ui.components.DialogAction
+import com.kaguya.comicsviewer.ui.components.DialogActionRow
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
+import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
 import com.kaguya.comicsviewer.util.LocaleHelper
-import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
-import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.basic.TopAppBar
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -55,6 +59,7 @@ fun SettingsScreen(
     var showClearCoversDialog by remember { mutableStateOf(false) }
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
+    val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
 
     if (showClearDialog) {
         WindowDialog(
@@ -63,19 +68,19 @@ fun SettingsScreen(
             summary = stringResource(R.string.clear_cache_confirm),
             onDismissRequest = { showClearDialog = false }
         ) {
-            TextButton(
-                text = stringResource(R.string.ok),
-                colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
-                onClick = {
-                    viewModel.clearAllCache()
-                    showClearDialog = false
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-            TextButton(
-                text = stringResource(R.string.cancel),
-                onClick = { showClearDialog = false },
-                modifier = Modifier.fillMaxWidth()
+            DialogActionRow(
+                DialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = { showClearDialog = false }
+                ),
+                DialogAction(
+                    text = stringResource(R.string.ok),
+                    role = GlassDialogButtonRole.Destructive,
+                    onClick = {
+                        viewModel.clearAllCache()
+                        showClearDialog = false
+                    }
+                )
             )
         }
     }
@@ -87,28 +92,29 @@ fun SettingsScreen(
             summary = stringResource(R.string.clear_covers_confirm),
             onDismissRequest = { showClearCoversDialog = false }
         ) {
-            TextButton(
-                text = stringResource(R.string.ok),
-                colors = ButtonDefaults.textButtonColors(textColor = MiuixTheme.colorScheme.error),
-                onClick = {
-                    viewModel.clearAllCovers()
-                    showClearCoversDialog = false
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-            TextButton(
-                text = stringResource(R.string.cancel),
-                onClick = { showClearCoversDialog = false },
-                modifier = Modifier.fillMaxWidth()
+            DialogActionRow(
+                DialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = { showClearCoversDialog = false }
+                ),
+                DialogAction(
+                    text = stringResource(R.string.ok),
+                    role = GlassDialogButtonRole.Destructive,
+                    onClick = {
+                        viewModel.clearAllCovers()
+                        showClearCoversDialog = false
+                    }
+                )
             )
         }
     }
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            GlassTopAppBar(
                 title = stringResource(R.string.settings_title),
-                subtitle = "v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                progressiveBlur = true,
+                backdrop = backdrop,
                 scrollBehavior = scrollBehavior
             )
         }
@@ -117,12 +123,17 @@ fun SettingsScreen(
             state = listState,
             modifier = Modifier
                 .fillMaxSize()
-                .nestedScroll(scrollBehavior.nestedScrollConnection),
-            contentPadding = padding,
+                .nestedScroll(scrollBehavior.nestedScrollConnection)
+                .layerBackdrop(backdrop),
+            contentPadding = PaddingValues(
+                top = padding.calculateTopPadding(),
+                bottom = padding.calculateBottomPadding() + FloatingNavigationBarSpace
+            ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item { SmallTitle(text = stringResource(R.string.section_reading)) }
             item {
-                DemoCard {
+                SettingsCard {
                     val modes = listOf(
                         ReadingMode.PAGED to stringResource(R.string.mode_paged),
                         ReadingMode.CONTINUOUS to stringResource(R.string.mode_continuous),
@@ -144,7 +155,7 @@ fun SettingsScreen(
 
             item { SmallTitle(text = stringResource(R.string.covers)) }
             item {
-                DemoCard {
+                SettingsCard {
                     SwitchPreference(
                         title = stringResource(R.string.show_covers),
                         checked = state.settings.showCovers,
@@ -160,9 +171,11 @@ fun SettingsScreen(
 
             item { SmallTitle(text = stringResource(R.string.section_storage)) }
             item {
-                DemoCard {
+                SettingsCard {
                     ArrowPreference(
-                        title = stringResource(R.string.cache_size, state.cacheSize),
+                        title = stringResource(R.string.clear_all_cache),
+                        summary = stringResource(R.string.cache_size, state.cacheSize) +
+                            " · " + stringResource(R.string.free_space, state.freeSpace),
                         startAction = {
                             IconButton(onClick = viewModel::refreshStorage, enabled = !state.isRefreshing) {
                                 if (state.isRefreshing) InfiniteProgressIndicator(modifier = Modifier.size(20.dp))
@@ -176,7 +189,8 @@ fun SettingsScreen(
                         enabled = !state.isClearing
                     )
                     ArrowPreference(
-                        title = stringResource(R.string.covers_label) + state.coverSize,
+                        title = stringResource(R.string.clear_all_covers),
+                        summary = stringResource(R.string.covers_label) + state.coverSize,
                         onClick = { showClearCoversDialog = true },
                         enabled = !state.isClearingCovers
                     )
@@ -185,7 +199,7 @@ fun SettingsScreen(
 
             item { SmallTitle(text = stringResource(R.string.section_privacy)) }
             item {
-                DemoCard {
+                SettingsCard {
                     SwitchPreference(
                         title = stringResource(R.string.hide_task_preview),
                         checked = state.settings.hideFromRecents,
@@ -203,7 +217,7 @@ fun SettingsScreen(
                 )
                 @Suppress("ComposeLocalActivityCast")
                 val activity = LocalContext.current as? ComponentActivity
-                DemoCard {
+                SettingsCard {
                     OverlayDropdownPreference(
                         title = stringResource(R.string.section_language),
                         items = options.map { it.second },
@@ -223,7 +237,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun DemoCard(
+private fun SettingsCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val color = MiuixTheme.colorScheme.surfaceContainer

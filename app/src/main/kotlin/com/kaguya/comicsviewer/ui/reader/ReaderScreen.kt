@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.kaguya.comicsviewer.R
+import com.kaguya.comicsviewer.ui.components.DialogAction
+import com.kaguya.comicsviewer.ui.components.DialogActionRow
 import com.kaguya.comicsviewer.ui.components.SymbolIcon
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
 import com.kaguya.comicsviewer.domain.model.ComicPage
@@ -61,6 +64,7 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.SwapSmallWindows
@@ -77,6 +81,8 @@ fun ReaderScreen(
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
     val activity = context as? ComponentActivity
+
+    LaunchedEffect(comicId) { viewModel.load(comicId) }
 
     DisposableEffect(state.keepScreenOn) {
         activity?.window?.let { w ->
@@ -232,18 +238,19 @@ private fun JumpDialog(
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.size(8.dp))
-        TextButton(
-            text = stringResource(R.string.jump),
-            onClick = {
-                val target = text.toIntOrNull()?.coerceIn(1, total) ?: current
-                onConfirm(target)
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-        TextButton(
-            text = stringResource(R.string.cancel),
-            onClick = onDismiss,
-            modifier = Modifier.fillMaxWidth()
+        DialogActionRow(
+            DialogAction(
+                text = stringResource(R.string.cancel),
+                onClick = onDismiss
+            ),
+            DialogAction(
+                text = stringResource(R.string.jump),
+                role = GlassDialogButtonRole.Primary,
+                onClick = {
+                    val target = text.toIntOrNull()?.coerceIn(1, total) ?: current
+                    onConfirm(target)
+                }
+            )
         )
     }
 }
