@@ -189,6 +189,22 @@
     <string name="toast_scan_failed">Scan failed: %1$s</string>
     <string name="toast_load_failed">Load failed: %1$s</string>
 
+    <!-- Other Settings -->
+    <string name="section_other">Other</string>
+    <string name="check_update">Check for Updates</string>
+    <string name="current_version">Current version: %1$s</string>
+    <string name="checking_update">Checking for updates…</string>
+    <string name="update_latest">You already have the latest version</string>
+    <string name="update_available_title">Update Available</string>
+    <string name="update_available_message">Version %1$s is available (current: %2$s). Open the tags page to download?</string>
+    <string name="update_view">View</string>
+    <string name="update_check_failed">Couldn\'t check for updates. Please try again later</string>
+    <string name="feedback">Report an Issue</string>
+    <string name="about">About</string>
+    <string name="about_author">Author</string>
+    <string name="about_repository">Repository</string>
+    <string name="open_browser_failed">Couldn\'t open a browser</string>
+
     <!-- Reader -->
     <string name="current_mode">Mode: %1$s</string>
     <string name="page_indicator_click">Page %1$d of %2$d (tap to jump)</string>

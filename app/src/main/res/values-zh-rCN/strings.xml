@@ -189,6 +189,22 @@
     <string name="toast_scan_failed">扫描失败：%1$s</string>
     <string name="toast_load_failed">加载失败：%1$s</string>
 
+    <!-- 其它设置 -->
+    <string name="section_other">其它设置</string>
+    <string name="check_update">检查更新</string>
+    <string name="current_version">当前版本：%1$s</string>
+    <string name="checking_update">正在检查更新…</string>
+    <string name="update_latest">已是最新版本</string>
+    <string name="update_available_title">发现新版本</string>
+    <string name="update_available_message">发现新版本 %1$s（当前版本 %2$s），是否前往查看？</string>
+    <string name="update_view">前往查看</string>
+    <string name="update_check_failed">检查更新失败，请稍后重试</string>
+    <string name="feedback">问题反馈</string>
+    <string name="about">关于</string>
+    <string name="about_author">作者</string>
+    <string name="about_repository">项目仓库</string>
+    <string name="open_browser_failed">无法打开浏览器</string>
+
     <!-- Reader -->
     <string name="current_mode">当前模式：%1$s</string>
     <string name="page_indicator_click">第 %1$d / %2$d 页（点击跳转）</string>

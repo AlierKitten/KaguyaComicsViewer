@@ -189,6 +189,22 @@
     <string name="toast_scan_failed">スキャン失敗：%1$s</string>
     <string name="toast_load_failed">読み込み失敗：%1$s</string>
 
+    <!-- その他 -->
+    <string name="section_other">その他</string>
+    <string name="check_update">アップデートを確認</string>
+    <string name="current_version">現在のバージョン：%1$s</string>
+    <string name="checking_update">アップデートを確認中…</string>
+    <string name="update_latest">最新バージョンです</string>
+    <string name="update_available_title">新しいバージョンがあります</string>
+    <string name="update_available_message">バージョン %1$s が利用可能です（現在：%2$s）。タグページを開きますか？</string>
+    <string name="update_view">確認する</string>
+    <string name="update_check_failed">アップデートの確認に失敗しました。後でもう一度お試しください</string>
+    <string name="feedback">不具合を報告</string>
+    <string name="about">このアプリについて</string>
+    <string name="about_author">作者</string>
+    <string name="about_repository">プロジェクトリポジトリ</string>
+    <string name="open_browser_failed">ブラウザを開けませんでした</string>
+
     <!-- Reader -->
     <string name="current_mode">モード：%1$s</string>
     <string name="page_indicator_click">%1$d / %2$d ページ（タップで移動）</string>

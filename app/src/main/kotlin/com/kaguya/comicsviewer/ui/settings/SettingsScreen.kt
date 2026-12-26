@@ -1,5 +1,6 @@
 package com.kaguya.comicsviewer.ui.settings
 
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
@@ -13,22 +14,34 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.domain.model.ReadingMode
+import com.kaguya.comicsviewer.ui.components.DialogAction
+import com.kaguya.comicsviewer.ui.components.DialogActionRow
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
 import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
+import com.kaguya.comicsviewer.util.AppVersion
 import com.kaguya.comicsviewer.util.LocaleHelper
+import com.kaguya.comicsviewer.util.UpdateChecker
+import com.kaguya.comicsviewer.util.openUrl
+import kotlinx.coroutines.flow.collectLatest
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.OverlayDropdownPreference
@@ -36,18 +49,69 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun SettingsScreen(
     onOpenStorage: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenSources: () -> Unit,
+    onOpenAbout: () -> Unit,
     viewModel: SettingsViewModel = kaguyaHiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
     val scrollBehavior = MiuixScrollBehavior()
     val listState = rememberLazyListState()
     val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
+    val context = LocalContext.current
+    val versionName = AppVersion.displayVersion(context)
+    var newVersionTag by remember { mutableStateOf<String?>(null) }
+
+    fun openExternalUrl(url: String) {
+        if (!context.openUrl(url)) {
+            Toast.makeText(context, R.string.open_browser_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    LaunchedEffect(context) {
+        viewModel.toastEvents.collectLatest { resId ->
+            Toast.makeText(context, resId, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        viewModel.newVersion.collectLatest { tag -> newVersionTag = tag }
+    }
+
+    val availableTag = newVersionTag
+    if (availableTag != null) {
+        WindowDialog(
+            show = true,
+            title = stringResource(R.string.update_available_title),
+            summary = stringResource(
+                R.string.update_available_message,
+                availableTag,
+                versionName
+            ),
+            onDismissRequest = { newVersionTag = null }
+        ) {
+            DialogActionRow(
+                DialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = { newVersionTag = null }
+                ),
+                DialogAction(
+                    text = stringResource(R.string.update_view),
+                    role = GlassDialogButtonRole.Primary,
+                    onClick = {
+                        openExternalUrl(UpdateChecker.TAGS_URL)
+                        newVersionTag = null
+                    }
+                )
+            )
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -141,6 +205,30 @@ fun SettingsScreen(
                     ArrowPreference(
                         title = stringResource(R.string.section_storage),
                         onClick = onOpenStorage
+                    )
+                }
+            }
+
+            item { SmallTitle(text = stringResource(R.string.section_other)) }
+            item {
+                SettingsCard {
+                    ArrowPreference(
+                        title = stringResource(R.string.check_update),
+                        summary = if (isCheckingUpdate) {
+                            stringResource(R.string.checking_update)
+                        } else {
+                            stringResource(R.string.current_version, versionName)
+                        },
+                        onClick = viewModel::checkUpdate,
+                        enabled = !isCheckingUpdate
+                    )
+                    ArrowPreference(
+                        title = stringResource(R.string.feedback),
+                        onClick = { openExternalUrl(UpdateChecker.FEEDBACK_URL) }
+                    )
+                    ArrowPreference(
+                        title = stringResource(R.string.about),
+                        onClick = onOpenAbout
                     )
                 }
             }

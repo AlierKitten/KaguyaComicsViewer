@@ -23,6 +23,7 @@ import com.kaguya.comicsviewer.ui.components.DialogActionRow
 import com.kaguya.comicsviewer.ui.library.LibraryScreen
 import com.kaguya.comicsviewer.ui.library.RecentScreen
 import com.kaguya.comicsviewer.ui.reader.ReaderScreen
+import com.kaguya.comicsviewer.ui.settings.AboutScreen
 import com.kaguya.comicsviewer.ui.settings.AppearanceScreen
 import com.kaguya.comicsviewer.ui.settings.SettingsScreen
 import com.kaguya.comicsviewer.ui.settings.StorageScreen
@@ -63,6 +64,7 @@ sealed interface Route : NavKey {
     @Serializable data object Settings : Route
     @Serializable data object Storage : Route
     @Serializable data object Appearance : Route
+    @Serializable data object About : Route
     @Serializable data class Reader(val comicId: Long) : Route
     @Serializable data object AddSmb : Route
 }
@@ -96,7 +98,8 @@ fun KaguyaApp() {
         )
     }
     val showBar = current !is Route.Reader && current !is Route.Storage &&
-        current !is Route.Appearance && current !is Route.Sources && current !is Route.AddSmb
+        current !is Route.Appearance && current !is Route.About &&
+        current !is Route.Sources && current !is Route.AddSmb
     val selectedIndex = tabs.indexOfFirst { it.route::class == current::class }.coerceAtLeast(0)
 
     fun switchTab(index: Int) {
@@ -183,7 +186,8 @@ fun KaguyaApp() {
                         SettingsScreen(
                             onOpenStorage = { backStack.add(Route.Storage) },
                             onOpenAppearance = { backStack.add(Route.Appearance) },
-                            onOpenSources = { backStack.add(Route.Sources) }
+                            onOpenSources = { backStack.add(Route.Sources) },
+                            onOpenAbout = { backStack.add(Route.About) }
                         )
                     }
                     entry<Route.Storage> {
@@ -191,6 +195,9 @@ fun KaguyaApp() {
                     }
                     entry<Route.Appearance> {
                         AppearanceScreen(onBack = { backStack.removeLastOrNull() })
+                    }
+                    entry<Route.About> {
+                        AboutScreen(onBack = { backStack.removeLastOrNull() })
                     }
                     entry<Route.Reader> { route ->
                         ReaderScreen(
