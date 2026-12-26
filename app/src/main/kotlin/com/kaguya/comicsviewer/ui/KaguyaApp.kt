@@ -24,7 +24,6 @@ import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
-import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.Recent
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
@@ -37,7 +36,9 @@ import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.ui.library.LibraryScreen
 import com.kaguya.comicsviewer.ui.library.RecentScreen
 import com.kaguya.comicsviewer.ui.reader.ReaderScreen
+import com.kaguya.comicsviewer.ui.settings.AppearanceScreen
 import com.kaguya.comicsviewer.ui.settings.SettingsScreen
+import com.kaguya.comicsviewer.ui.settings.StorageScreen
 import com.kaguya.comicsviewer.ui.sources.SourcesScreen
 
 @Serializable
@@ -46,6 +47,8 @@ sealed interface Route : NavKey {
     @Serializable data object Recent : Route
     @Serializable data object Sources : Route
     @Serializable data object Settings : Route
+    @Serializable data object Storage : Route
+    @Serializable data object Appearance : Route
     @Serializable data class Reader(val comicId: Long) : Route
 }
 
@@ -68,11 +71,11 @@ fun KaguyaApp() {
         listOf(
             TabItem(Route.Library, R.string.tab_library, MiuixIcons.Symbol.Book.toImageVector(SymbolWeights.Regular)),
             TabItem(Route.Recent, R.string.tab_recent, MiuixIcons.Symbol.Recent.toImageVector(SymbolWeights.Regular)),
-            TabItem(Route.Sources, R.string.tab_sources, MiuixIcons.Symbol.Folder.toImageVector(SymbolWeights.Regular)),
             TabItem(Route.Settings, R.string.tab_settings, MiuixIcons.Symbol.Settings.toImageVector(SymbolWeights.Regular))
         )
     }
-    val showBar = current !is Route.Reader
+    val showBar = current !is Route.Reader && current !is Route.Storage &&
+        current !is Route.Appearance && current !is Route.Sources
     val selectedIndex = tabs.indexOfFirst { it.route::class == current::class }.coerceAtLeast(0)
 
     fun switchTab(index: Int) {
@@ -118,8 +121,22 @@ fun KaguyaApp() {
                             scrollToTopSignal = scrollToTopSignal
                         )
                     }
-                    entry<Route.Sources> { SourcesScreen() }
-                    entry<Route.Settings> { SettingsScreen() }
+                    entry<Route.Sources> {
+                        SourcesScreen(onBack = { backStack.removeLastOrNull() })
+                    }
+                    entry<Route.Settings> {
+                        SettingsScreen(
+                            onOpenStorage = { backStack.add(Route.Storage) },
+                            onOpenAppearance = { backStack.add(Route.Appearance) },
+                            onOpenSources = { backStack.add(Route.Sources) }
+                        )
+                    }
+                    entry<Route.Storage> {
+                        StorageScreen(onBack = { backStack.removeLastOrNull() })
+                    }
+                    entry<Route.Appearance> {
+                        AppearanceScreen(onBack = { backStack.removeLastOrNull() })
+                    }
                     entry<Route.Reader> { route ->
                         ReaderScreen(
                             comicId = route.comicId,

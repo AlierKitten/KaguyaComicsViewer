@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +26,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,28 +50,29 @@ import com.kaguya.comicsviewer.ui.components.DialogAction
 import com.kaguya.comicsviewer.ui.components.DialogActionRow
 import com.kaguya.comicsviewer.ui.components.SymbolIcon
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
-import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
 import com.kaguya.comicsviewer.util.NearbyDevicePermission
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
-import top.yukonga.miuix.kmp.basic.FloatingActionButton
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
-import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Back
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
@@ -78,11 +81,18 @@ import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Pause
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
+import top.yukonga.miuix.kmp.preference.ArrowPreference
+import top.yukonga.miuix.kmp.preference.SwitchPreference
+import top.yukonga.miuix.kmp.squircle.squircleSurface
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
 fun SourcesScreen(
+    onBack: () -> Unit,
     viewModel: SourcesViewModel = kaguyaHiltViewModel()
 ) {
     val smbClient = viewModel.smbClient
@@ -91,6 +101,7 @@ fun SourcesScreen(
     val scanningIds by viewModel.scanningIds.collectAsStateWithLifecycle()
     val isIndexing by viewModel.isIndexing.collectAsStateWithLifecycle()
     val stopping by viewModel.stopping.collectAsStateWithLifecycle()
+    val appSettings by viewModel.appSettings.collectAsStateWithLifecycle()
     var showSmb by remember { mutableStateOf(false) }
     var pendingLocalName by remember { mutableStateOf<String?>(null) }
     var renameTarget by remember { mutableStateOf<ComicSource?>(null) }
@@ -131,95 +142,92 @@ fun SourcesScreen(
         topBar = {
             GlassTopAppBar(
                 title = stringResource(R.string.sources_title),
+                isContentScrolled = true,
+                expandable = false,
                 progressiveBlur = true,
                 backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
-                actions = {
-                    if (isIndexing) {
-                        GlassIconButton(onClick = { if (!stopping) viewModel.cancelIndexing() }) {
-                            if (stopping) InfiniteProgressIndicator(modifier = Modifier.size(20.dp))
-                            else SymbolIcon(MiuixIcons.Symbol.Pause, stringResource(R.string.stop_indexing))
-                        }
-                    } else {
-                        GlassIconButton(onClick = { viewModel.scanAllEnabled() }) {
-                            SymbolIcon(MiuixIcons.Symbol.Refresh, stringResource(R.string.refresh_all))
-                        }
+                navigationIcon = {
+                    GlassIconButton(onClick = onBack) {
+                        Icon(
+                            painter = rememberSymbolPainter(MiuixIcons.Symbol.Back),
+                            contentDescription = stringResource(R.string.back)
+                        )
                     }
                 }
             )
-        },
-        floatingActionButton = {
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(bottom = FloatingNavigationBarSpace)
-            ) {
-                FloatingActionButton(
-                    onClick = {
-                        pendingLocalName = context.getString(R.string.source_type_local) + " ${sources.size + 1}"
-                        localPicker.launch(null)
-                    }
-                ) {
-                    SymbolIcon(
-                        MiuixIcons.Symbol.Folder,
-                        stringResource(R.string.source_type_local),
-                        tint = MiuixTheme.colorScheme.onPrimary
-                    )
-                }
-                FloatingActionButton(
-                    onClick = {
-                        if (NearbyDevicePermission.isGranted(context)) {
-                            showSmb = true
-                        } else {
-                            nearbyPermissionLauncher.launch(NearbyDevicePermission.requiredPermissions())
-                        }
-                    }
-                ) {
-                    SymbolIcon(
-                        MiuixIcons.Symbol.CloudFill,
-                        stringResource(R.string.source_type_smb),
-                        tint = MiuixTheme.colorScheme.onPrimary
-                    )
-                }
-            }
         }
     ) { padding ->
-        if (sources.isEmpty()) {
-            Box(
-                Modifier
-                    .padding(padding)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .layerBackdrop(backdrop)
+                .background(MiuixTheme.colorScheme.surface)
+        ) {
+            LazyColumn(
+                contentPadding = PaddingValues(
+                    top = padding.calculateTopPadding() + 12.dp,
+                    bottom = padding.calculateBottomPadding() + 16.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                overscrollEffect = null,
+                modifier = Modifier
                     .fillMaxSize()
-                    .layerBackdrop(backdrop)
-                    .background(MiuixTheme.colorScheme.surface),
-                contentAlignment = Alignment.Center
+                    .overScrollVertical(onOffsetChanged = { scrollBehavior.state.overscrollOffset = it })
+                    .nestedScroll(scrollBehavior.nestedScrollConnection)
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    SymbolIcon(
-                        MiuixIcons.Symbol.Folder,
-                        null,
-                        modifier = Modifier.size(56.dp),
-                        tint = MiuixTheme.colorScheme.primary
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Text(stringResource(R.string.empty_sources), style = MiuixTheme.textStyles.title2)
-                    Spacer(Modifier.height(4.dp))
+            item {
+                Button(
+                    onClick = {
+                        if (isIndexing) {
+                            if (!stopping) viewModel.cancelIndexing()
+                        } else {
+                            viewModel.scanAllEnabled()
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColorsPrimary(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                ) {
                     Text(
-                        stringResource(R.string.add_source_hint),
-                        style = MiuixTheme.textStyles.body1,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        stringResource(
+                            if (isIndexing) R.string.stop_indexing else R.string.start_scan
+                        )
                     )
                 }
             }
-        } else {
-            LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + FloatingNavigationBarSpace),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier
-                    .padding(padding)
-                    .nestedScroll(scrollBehavior.nestedScrollConnection)
-                    .layerBackdrop(backdrop)
-                    .background(MiuixTheme.colorScheme.surface)
-            ) {
+
+            item { SmallTitle(text = stringResource(R.string.custom_folders)) }
+            item {
+                SourceSettingsCard {
+                    ArrowPreference(
+                        title = stringResource(R.string.add_source),
+                        onClick = {
+                            pendingLocalName = context.getString(R.string.source_type_local) + " ${sources.size + 1}"
+                            localPicker.launch(null)
+                        }
+                    )
+                    ArrowPreference(
+                        title = stringResource(R.string.add_smb_source),
+                        onClick = {
+                            if (NearbyDevicePermission.isGranted(context)) {
+                                showSmb = true
+                            } else {
+                                nearbyPermissionLauncher.launch(NearbyDevicePermission.requiredPermissions())
+                            }
+                        }
+                    )
+                    SwitchPreference(
+                        title = stringResource(R.string.index_covers),
+                        checked = appSettings.indexCoverOnScan,
+                        onCheckedChange = viewModel::setIndexCoverOnScan
+                    )
+                }
+            }
+
+            if (sources.isNotEmpty()) {
+                item { SmallTitle(text = stringResource(R.string.sources_title)) }
                 items(sources, key = { it.source.id }) { row ->
                     SourceItem(
                         row = row,
@@ -230,6 +238,7 @@ fun SourcesScreen(
                         onDelete = { viewModel.delete(row.source) }
                     )
                 }
+            }
             }
         }
     }
@@ -258,6 +267,19 @@ fun SourcesScreen(
 }
 
 @Composable
+private fun SourceSettingsCard(content: @Composable ColumnScope.() -> Unit) {
+    CompositionLocalProvider(LocalContentColor provides MiuixTheme.colorScheme.onSurfaceContainer) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp)
+                .squircleSurface(MiuixTheme.colorScheme.surfaceContainer, 16.dp, 16.dp, 16.dp, 16.dp),
+            content = content
+        )
+    }
+}
+
+@Composable
 private fun SourceItem(
     row: SourceRow,
     isScanning: Boolean,
@@ -266,7 +288,7 @@ private fun SourceItem(
     onRename: () -> Unit,
     onDelete: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Row(
             modifier = Modifier.padding(16.dp).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically

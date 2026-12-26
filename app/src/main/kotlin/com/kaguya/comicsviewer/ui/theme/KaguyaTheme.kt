@@ -11,6 +11,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.kaguya.comicsviewer.domain.model.ThemeMode
 import top.yukonga.miuix.kmp.theme.ColorSchemeMode
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
@@ -31,12 +32,22 @@ data class Spacing(
 
 @Composable
 fun KaguyaTheme(
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
     monet: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val mode = if (monet) ColorSchemeMode.MonetSystem else ColorSchemeMode.System
+    val mode = when (themeMode) {
+        ThemeMode.SYSTEM -> if (monet) ColorSchemeMode.MonetSystem else ColorSchemeMode.System
+        ThemeMode.LIGHT -> if (monet) ColorSchemeMode.MonetLight else ColorSchemeMode.Light
+        ThemeMode.DARK -> if (monet) ColorSchemeMode.MonetDark else ColorSchemeMode.Dark
+    }
     val controller = remember(mode) { ThemeController(mode) }
-    val darkTheme = isSystemInDarkTheme()
+    val systemDark = isSystemInDarkTheme()
+    val darkTheme = when (themeMode) {
+        ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {

@@ -2,6 +2,7 @@ package com.kaguya.comicsviewer.data.prefs
 
 import com.kaguya.comicsviewer.domain.model.ComicSortField
 import com.kaguya.comicsviewer.domain.model.ReadingMode
+import com.kaguya.comicsviewer.domain.model.ThemeMode
 import com.kaguya.comicsviewer.util.LocaleHelper
 import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,7 +20,8 @@ data class AppSettings(
     val sortField: ComicSortField = ComicSortField.NAME,
     val sortAscending: Boolean = true,
     val hideFromRecents: Boolean = false,
-    val language: String = LocaleHelper.DEFAULT
+    val language: String = LocaleHelper.DEFAULT,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM
 )
 
 @Singleton
@@ -37,6 +39,7 @@ class SettingsRepository @Inject constructor() {
     private val keySortAscending = "sort_ascending"
     private val keyHideFromRecents = "hide_from_recents"
     private val keyLanguage = "language"
+    private val keyThemeMode = "theme_mode"
 
     private fun readSettings(): AppSettings = AppSettings(
         readingMode = kv.decodeString(keyReadingMode)?.let { runCatching { ReadingMode.valueOf(it) }.getOrNull() }
@@ -50,7 +53,8 @@ class SettingsRepository @Inject constructor() {
             ?: ComicSortField.NAME,
         sortAscending = kv.decodeBool(keySortAscending, true),
         hideFromRecents = kv.decodeBool(keyHideFromRecents, false),
-        language = kv.decodeString(keyLanguage) ?: LocaleHelper.DEFAULT
+        language = kv.decodeString(keyLanguage) ?: LocaleHelper.DEFAULT,
+        themeMode = ThemeMode.fromOrdinal(kv.decodeInt(keyThemeMode, ThemeMode.SYSTEM.ordinal))
     )
 
     private val _settings = MutableStateFlow(readSettings())
@@ -108,6 +112,11 @@ class SettingsRepository @Inject constructor() {
     fun setLanguage(code: String) {
         val lang = if (LocaleHelper.SUPPORTED.contains(code)) code else LocaleHelper.DEFAULT
         kv.encode(keyLanguage, lang)
+        emit()
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        kv.encode(keyThemeMode, mode.ordinal)
         emit()
     }
 

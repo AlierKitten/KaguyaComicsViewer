@@ -248,10 +248,14 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun toggleDisplayMode() {
-        val next =
+        setDisplayMode(
             if (displayMode.value == LibraryDisplayMode.GRID) LibraryDisplayMode.LIST else LibraryDisplayMode.GRID
-        displayMode.value = next
-        viewModelScope.launch { settings.setLibraryDisplayMode(next.ordinal) }
+        )
+    }
+
+    fun setDisplayMode(mode: LibraryDisplayMode) {
+        displayMode.value = mode
+        viewModelScope.launch { settings.setLibraryDisplayMode(mode.ordinal) }
     }
 
     fun setSortField(field: ComicSortField) {

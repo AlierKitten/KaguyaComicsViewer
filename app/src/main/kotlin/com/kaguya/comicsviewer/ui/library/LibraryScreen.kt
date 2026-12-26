@@ -56,6 +56,7 @@ import com.kaguya.comicsviewer.util.FormatUtils
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.DropdownEntry
 import top.yukonga.miuix.kmp.basic.DropdownItem
 import top.yukonga.miuix.kmp.basic.IconButton
@@ -65,19 +66,15 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.Clear
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
-import top.yukonga.miuix.kmp.icon.symbol.GridView
-import top.yukonga.miuix.kmp.icon.symbol.ListView
-import top.yukonga.miuix.kmp.icon.symbol.Refresh
-import top.yukonga.miuix.kmp.icon.symbol.Search
-import top.yukonga.miuix.kmp.icon.symbol.Sort1
-import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
-import top.yukonga.miuix.kmp.menu.OverlayIconDropdownMenu
+import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.popup.OverlayDropdownPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 import java.io.File
@@ -130,12 +127,13 @@ fun LibraryScreen(
                 backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
                 actions = {
-                    val sortEntry = remember(state.sortField, state.sortAscending) {
-                        val labels = mapOf(
-                            ComicSortField.NAME to R.string.sort_name,
-                            ComicSortField.SIZE to R.string.sort_size,
-                            ComicSortField.DATE to R.string.sort_date
-                        )
+                    var showOptions by remember { mutableStateOf(false) }
+                    val labels = mapOf(
+                        ComicSortField.NAME to R.string.sort_name,
+                        ComicSortField.SIZE to R.string.sort_size,
+                        ComicSortField.DATE to R.string.sort_date
+                    )
+                    val sortEntry = remember(state.sortField, state.sortAscending, labels) {
                         DropdownEntry(
                             items = ComicSortField.entries.map { field ->
                                 val isCurrent = state.sortField == field
@@ -152,22 +150,37 @@ fun LibraryScreen(
                             }
                         )
                     }
-                    OverlayIconDropdownMenu(entry = sortEntry) {
-                        SymbolIcon(MiuixIcons.Symbol.Sort1, stringResource(R.string.sort))
-                    }
-                    GlassIconButton(onClick = { viewModel.toggleDisplayMode() }) {
-                        SymbolIcon(
-                            if (state.displayMode == LibraryDisplayMode.GRID)
-                                MiuixIcons.Symbol.ListView else MiuixIcons.Symbol.GridView,
-                            stringResource(R.string.toggle_view)
+                    val gridLabel = stringResource(R.string.view_grid)
+                    val listLabel = stringResource(R.string.view_list)
+                    val viewEntry = remember(state.displayMode, gridLabel, listLabel) {
+                        DropdownEntry(
+                            items = listOf(
+                                DropdownItem(
+                                    text = gridLabel,
+                                    selected = state.displayMode == LibraryDisplayMode.GRID,
+                                    onClick = { viewModel.setDisplayMode(LibraryDisplayMode.GRID) }
+                                ),
+                                DropdownItem(
+                                    text = listLabel,
+                                    selected = state.displayMode == LibraryDisplayMode.LIST,
+                                    onClick = { viewModel.setDisplayMode(LibraryDisplayMode.LIST) }
+                                )
+                            )
                         )
                     }
-                    GlassIconButton(onClick = { viewModel.scanAll() }) {
-                        if (state.isScanning) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp))
-                        } else {
-                            SymbolIcon(MiuixIcons.Symbol.Refresh, stringResource(R.string.scan))
+                    Box {
+                        GlassIconButton(onClick = { showOptions = true }) {
+                            SymbolIcon(MiuixIcons.Symbol.Tune, stringResource(R.string.library_options))
                         }
+                        OverlayDropdownPopup(
+                            entries = listOf(sortEntry, viewEntry),
+                            show = showOptions,
+                            onDismiss = { showOptions = false },
+                            maxHeight = null,
+                            dropdownColors = DropdownDefaults.dropdownColors(),
+                            renderInRootScaffold = true,
+                            collapseOnSelection = true
+                        )
                     }
                 }
             )

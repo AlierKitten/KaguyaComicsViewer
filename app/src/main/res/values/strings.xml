@@ -12,6 +12,8 @@
     <string name="add_local_source">Select Local Folder</string>
     <string name="add_smb_source">Add SMB Remote Source</string>
     <string name="scan_now">Scan Now</string>
+    <string name="start_scan">Start Scan</string>
+    <string name="custom_folders">Custom Folders</string>
     <string name="scanning">Scanning…</string>
     <string name="last_scan">Last scan: %1$s</string>
     <string name="never_scanned">Not scanned yet</string>
@@ -56,12 +58,18 @@
 
     <string name="cache_size">Cache: %1$s</string>
     <string name="free_space">Free Space: %1$s</string>
+    <string name="storage_cache">Cache</string>
+    <string name="storage_covers">Covers</string>
+    <string name="storage_free">Free space</string>
 
     <!-- ===== New strings added for i18n ===== -->
 
     <!-- Library / Recent -->
     <string name="sort">Sort</string>
     <string name="toggle_view">Toggle View</string>
+    <string name="view_grid">Grid</string>
+    <string name="view_list">List</string>
+    <string name="library_options">Display &amp; Sort</string>
     <string name="scan">Scan</string>
     <string name="refresh">Refresh</string>
     <string name="clear">Clear</string>
@@ -154,6 +162,11 @@
     <string name="clear_all_covers">Clear All Covers</string>
     <string name="clear_cache_confirm">This will delete all loaded comic cache files; you\'ll need to reload to read again. Continue?</string>
     <string name="clear_covers_confirm">This will delete all comic cover thumbnails; they will be regenerated after refreshing sources. Continue?</string>
+    <string name="section_personalization">Personalization</string>
+    <string name="appearance_title">Appearance</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="follow_system">Follow system</string>
     <string name="section_theme">Theme</string>
     <string name="follow_system_theme">Follow System Theme</string>
     <string name="follow_system_theme_summary">Use the system light/dark mode setting</string>

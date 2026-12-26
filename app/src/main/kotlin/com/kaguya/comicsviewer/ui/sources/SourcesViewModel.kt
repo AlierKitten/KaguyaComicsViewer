@@ -45,6 +45,11 @@ class SourcesViewModel @Inject constructor(
         .map { it.isNotEmpty() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val stopping: StateFlow<Boolean> = scanUseCase.isStopping
+    val appSettings: StateFlow<com.kaguya.comicsviewer.data.prefs.AppSettings> = settings.settings
+
+    fun setIndexCoverOnScan(enabled: Boolean) {
+        viewModelScope.launch { settings.setIndexCoverOnScan(enabled) }
+    }
 
     // 每个源的漫画数量
     // 同 LibraryViewModel：comics.source_id 是 comic_sources 外键，toggle enabled 会让

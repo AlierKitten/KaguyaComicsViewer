@@ -25,6 +25,9 @@ data class SettingsUiState(
     val cacheSize: String = "0 B",
     val coverSize: String = "0 B",
     val freeSpace: String = "—",
+    val cacheBytes: Long = 0L,
+    val coverBytes: Long = 0L,
+    val freeBytes: Long = 0L,
     val isClearing: Boolean = false,
     val isClearingCovers: Boolean = false,
     val isRefreshing: Boolean = false
@@ -50,11 +53,17 @@ class SettingsViewModel @Inject constructor(
         _isRefreshing,
         tick
     ) { s, clearing, clearingCovers, refreshing, _ ->
+        val cacheBytes = cacheDirs.totalSizeBytes()
+        val coverBytes = cacheDirs.coverSizeBytes()
+        val freeBytes = java.io.File("/").usableSpaceOrZero()
         SettingsUiState(
             settings = s,
-            cacheSize = FormatUtils.formatBytes(cacheDirs.totalSizeBytes()),
-            coverSize = FormatUtils.formatBytes(cacheDirs.coverSizeBytes()),
-            freeSpace = FormatUtils.formatBytes(java.io.File("/").usableSpaceOrZero()),
+            cacheSize = FormatUtils.formatBytes(cacheBytes),
+            coverSize = FormatUtils.formatBytes(coverBytes),
+            freeSpace = FormatUtils.formatBytes(freeBytes),
+            cacheBytes = cacheBytes,
+            coverBytes = coverBytes,
+            freeBytes = freeBytes,
             isClearing = clearing,
             isClearingCovers = clearingCovers,
             isRefreshing = refreshing
@@ -68,6 +77,8 @@ class SettingsViewModel @Inject constructor(
     fun setIndexCoverOnScan(enabled: Boolean) = viewModelScope.launch { settings.setIndexCoverOnScan(enabled) }
     fun setHideFromRecents(enabled: Boolean) = viewModelScope.launch { settings.setHideFromRecents(enabled) }
     fun setLanguage(code: String) = viewModelScope.launch { settings.setLanguage(code) }
+    fun setThemeMode(mode: com.kaguya.comicsviewer.domain.model.ThemeMode) =
+        viewModelScope.launch { settings.setThemeMode(mode) }
 
     /** 立即刷新存储占用统计。 */
     fun refreshStorage() {

@@ -75,7 +75,7 @@ class MainActivity : ComponentActivity() {
                 onDispose { applyRecentsPrivacy(false) }
             }
 
-            KaguyaTheme {
+            KaguyaTheme(themeMode = settings.themeMode) {
                 CompositionLocalProvider(LocalSpacing provides Spacing()) {
                     KaguyaApp()
                 }
