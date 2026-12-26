@@ -55,7 +55,8 @@ class SettingsViewModel @Inject constructor(
     ) { s, clearing, clearingCovers, refreshing, _ ->
         val cacheBytes = cacheDirs.totalSizeBytes()
         val coverBytes = cacheDirs.coverSizeBytes()
-        val freeBytes = java.io.File("/").usableSpaceOrZero()
+        val freeBytes = android.os.Environment.getExternalStorageDirectory().usableSpaceOrZero()
+            .takeIf { it > 0L } ?: java.io.File("/").usableSpaceOrZero()
         SettingsUiState(
             settings = s,
             cacheSize = FormatUtils.formatBytes(cacheBytes),

@@ -46,7 +46,6 @@ import coil.request.ImageRequest
 import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.domain.model.CacheState
 import com.kaguya.comicsviewer.domain.model.ComicSortField
-import com.kaguya.comicsviewer.ui.components.AdaptiveScrollbar
 import com.kaguya.comicsviewer.ui.components.DialogAction
 import com.kaguya.comicsviewer.ui.components.DialogActionRow
 import com.kaguya.comicsviewer.ui.components.SymbolIcon
@@ -63,6 +62,8 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.verticalScrollBar
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -80,6 +81,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 import java.io.File
 
+@OptIn(ExperimentalScrollBarApi::class)
 @Composable
 fun LibraryScreen(
     onOpenReader: (Long) -> Unit,
@@ -193,23 +195,72 @@ fun LibraryScreen(
             )
         }
     ) { padding ->
-        Column(
+        Box(
             modifier = Modifier
-                .padding(padding)
                 .fillMaxSize()
                 .nestedScroll(scrollBehavior.nestedScrollConnection)
                 .layerBackdrop(backdrop)
                 .background(MiuixTheme.colorScheme.surface)
         ) {
+            val topContentPadding = padding.calculateTopPadding() +
+                (if (searchVisible) 72.dp else 0.dp) + 16.dp
+            if (state.comics.isEmpty() && state.recent.isEmpty()) {
+                EmptyLibrary()
+            } else if (state.displayMode == LibraryDisplayMode.GRID) {
+                LazyVerticalGrid(
+                    state = gridState,
+                    columns = GridCells.Adaptive(120.dp),
+                    contentPadding = PaddingValues(
+                        start = 16.dp, top = topContentPadding,
+                        end = 16.dp, bottom = 16.dp + FloatingNavigationBarSpace
+                    ),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScrollBar(gridState, topAppBarScrollBehavior = scrollBehavior)
+                ) {
+                    items(state.comics, key = { it.comic.id }) { row ->
+                        ComicGridItem(row, showCover = state.showCovers, onClick = {
+                            handleComicClick(row, onOpenReader, viewModel)
+                        })
+                    }
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(
+                        start = 16.dp, top = topContentPadding,
+                        end = 16.dp, bottom = 16.dp + FloatingNavigationBarSpace
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScrollBar(listState, topAppBarScrollBehavior = scrollBehavior)
+                ) {
+                    items(state.comics, key = { it.comic.id }) { row ->
+                        ComicListItem(row, showCover = state.showCovers, onClick = {
+                            handleComicClick(row, onOpenReader, viewModel)
+                        })
+                    }
+                }
+            }
+
             androidx.compose.animation.AnimatedVisibility(
                 visible = searchVisible,
+                modifier = Modifier.align(Alignment.TopStart),
                 enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
                 exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
             ) {
                 top.yukonga.miuix.kmp.basic.TextField(
                     value = state.query,
                     onValueChange = viewModel::setQuery,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            start = 16.dp, end = 16.dp,
+                            top = padding.calculateTopPadding() + 4.dp, bottom = 8.dp
+                        ),
                     label = stringResource(R.string.search_comics),
                     useLabelAsPlaceholder = true,
                     singleLine = true,
@@ -228,50 +279,6 @@ fun LibraryScreen(
                         }
                     }
                 )
-            }
-
-            if (state.comics.isEmpty() && state.recent.isEmpty()) {
-                EmptyLibrary()
-            } else if (state.displayMode == LibraryDisplayMode.GRID) {
-                Box(Modifier.fillMaxSize()) {
-                    LazyVerticalGrid(
-                        state = gridState,
-                        columns = GridCells.Adaptive(120.dp),
-                        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + FloatingNavigationBarSpace),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(state.comics, key = { it.comic.id }) { row ->
-                            ComicGridItem(row, showCover = state.showCovers, onClick = {
-                                handleComicClick(row, onOpenReader, viewModel)
-                            })
-                        }
-                    }
-                    AdaptiveScrollbar(
-                        state = gridState,
-                        modifier = Modifier.align(Alignment.CenterEnd)
-                    )
-                }
-            } else {
-                Box(Modifier.fillMaxSize()) {
-                    LazyColumn(
-                        state = listState,
-                        contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + FloatingNavigationBarSpace),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(state.comics, key = { it.comic.id }) { row ->
-                            ComicListItem(row, showCover = state.showCovers, onClick = {
-                                handleComicClick(row, onOpenReader, viewModel)
-                            })
-                        }
-                    }
-                    AdaptiveScrollbar(
-                        state = listState,
-                        modifier = Modifier.align(Alignment.CenterEnd)
-                    )
-                }
             }
         }
     }

@@ -35,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -313,8 +314,9 @@ private val CylinderChartHeight = 480.dp
 private val CylinderLeft = 36.dp
 private val CylinderWidth = 112.dp
 private val LegendGap = 44.dp
-private val LegendWidth = 150.dp
-private val LegendRowHeight = 56.dp
+private val LegendWidth = 170.dp
+private val LegendTop = 40.dp
+private val LegendRowHeight = 84.dp
 
 @Composable
 private fun CylinderStatistics(
@@ -329,6 +331,13 @@ private fun CylinderStatistics(
         }
         animateFloatAsState(targetValue = target, label = "storageSliceAlpha").value
     }
+    val legendAlphas = items.mapIndexed { index, _ ->
+        val target = when {
+            selectedIndex < 0 || selectedIndex == index -> 1f
+            else -> 0.38f
+        }
+        animateFloatAsState(targetValue = target, label = "storageLegendAlpha").value
+    }
     val density = LocalDensity.current
     val geometry by derivedStateOf {
         val heightPx = with(density) { CylinderChartHeight.toPx() }
@@ -336,6 +345,12 @@ private fun CylinderStatistics(
         val leftPx = with(density) { CylinderLeft.toPx() }
         calculateCylinderGeometry(items, leftPx, widthPx, heightPx)
     }
+
+    val legendLeftPx = with(density) { (geometry.right + LegendGap.toPx()).roundToInt() }
+    val legendDotOffsetPx = with(density) { (10.dp + 4.dp).toPx() }
+    val legendTopPx = with(density) { LegendTop.toPx() }
+    val rowHeightPx = with(density) { LegendRowHeight.toPx() }
+    val legendCenterY = { index: Int -> legendTopPx + index * rowHeightPx + rowHeightPx / 2f }
 
     Box(modifier = modifier.height(CylinderChartHeight)) {
         Canvas(
@@ -382,49 +397,56 @@ private fun CylinderStatistics(
                     )
                 }
             }
+
+            // 选中分段时，从柱子边缘绘制折线连到对应固定位置的图例色点
+            val selected = geometry.segments.getOrNull(selectedIndex)
+            if (selected != null) {
+                val lineColor = items[selectedIndex].color
+                val start = Offset(geometry.right, selected.centerY)
+                val elbowX = geometry.right + 14.dp.toPx()
+                val end = Offset(legendLeftPx + legendDotOffsetPx, legendCenterY(selectedIndex))
+                val elbow = Offset(elbowX, end.y)
+                val strokeWidth = 1.5.dp.toPx()
+                drawLine(lineColor, start, Offset(elbowX, start.y), strokeWidth = strokeWidth)
+                drawLine(lineColor, Offset(elbowX, start.y), elbow, strokeWidth = strokeWidth)
+                drawLine(lineColor, elbow, end, strokeWidth = strokeWidth)
+            }
         }
 
-        val legendLeft = with(density) { (geometry.right + LegendGap.toPx()).roundToInt() }
-        val legendWidthPx = with(density) { LegendWidth.toPx() }
-        val rowHeightPx = with(density) { LegendRowHeight.toPx() }
         items.forEachIndexed { index, item ->
-            val centerY = geometry.segments.getOrNull(index)?.centerY
-            if (centerY != null) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .offset {
-                            IntOffset(
-                                x = legendLeft,
-                                y = (centerY - rowHeightPx / 2f).roundToInt(),
+            val rowTop = (legendTopPx + index * rowHeightPx).roundToInt()
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset { IntOffset(x = legendLeftPx, y = rowTop) }
+                    .width(with(density) { LegendWidth.toPx().toDp() })
+                    .height(LegendRowHeight)
+                    .then(
+                        if (selectedIndex == index) {
+                            Modifier.background(
+                                MiuixTheme.colorScheme.surfaceContainer,
+                                RoundedCornerShape(12.dp)
                             )
-                        }
-                        .width(with(density) { legendWidthPx.toDp() })
-                        .height(LegendRowHeight)
-                        .then(
-                            if (selectedIndex == index) {
-                                Modifier.background(
-                                    MiuixTheme.colorScheme.surfaceContainer,
-                                    RoundedCornerShape(12.dp)
-                                )
-                            } else Modifier
-                        )
-                        .padding(horizontal = 10.dp)
-                        .clickable {
-                            selectedIndex = if (selectedIndex == index) -1 else index
-                        }
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = "${item.label}, ${item.valueText}"
-                        },
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(8.dp)
-                                .background(item.color, CircleShape)
-                        )
-                        Spacer(Modifier.width(8.dp))
+                        } else Modifier
+                    )
+                    .graphicsLayer { alpha = legendAlphas.getOrNull(index) ?: 1f }
+                    .padding(horizontal = 10.dp)
+                    .clickable {
+                        selectedIndex = if (selectedIndex == index) -1 else index
+                    }
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = "${item.label}, ${item.valueText}"
+                    },
+                contentAlignment = Alignment.CenterStart
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .background(item.color, CircleShape)
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Column {
                         Text(
                             text = item.label,
                             style = MiuixTheme.textStyles.body2,
@@ -432,15 +454,15 @@ private fun CylinderStatistics(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = item.valueText,
+                            style = MiuixTheme.textStyles.body1,
+                            fontWeight = FontWeight.Medium,
+                            color = MiuixTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
                     }
-                    Text(
-                        text = item.valueText,
-                        style = MiuixTheme.textStyles.body1,
-                        fontWeight = FontWeight.Medium,
-                        color = MiuixTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                        modifier = Modifier.align(Alignment.BottomStart),
-                    )
                 }
             }
         }

@@ -36,7 +36,7 @@ import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.domain.model.CacheState
-import com.kaguya.comicsviewer.ui.components.AdaptiveScrollbar
+
 import com.kaguya.comicsviewer.ui.components.SymbolIcon
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
 import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
@@ -48,6 +48,8 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.verticalScrollBar
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -60,6 +62,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Play
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import java.io.File
 
+@OptIn(ExperimentalScrollBarApi::class)
 @Composable
 fun RecentScreen(
     onOpenReader: (Long) -> Unit,
@@ -126,7 +129,6 @@ fun RecentScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
                     .layerBackdrop(backdrop)
                     .background(MiuixTheme.colorScheme.surface),
                 contentAlignment = Alignment.Center
@@ -152,14 +154,21 @@ fun RecentScreen(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .padding(padding)
                     .layerBackdrop(backdrop)
                     .background(MiuixTheme.colorScheme.surface)
             ) {
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
-                    contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + FloatingNavigationBarSpace),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(scrollBehavior.nestedScrollConnection)
+                        .verticalScrollBar(listState, topAppBarScrollBehavior = scrollBehavior),
+                    contentPadding = PaddingValues(
+                        start = 16.dp,
+                        top = padding.calculateTopPadding() + 16.dp,
+                        end = 16.dp,
+                        bottom = 16.dp + FloatingNavigationBarSpace
+                    ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(state.recent, key = { it.comic.id }) { row ->
@@ -176,10 +185,6 @@ fun RecentScreen(
                         )
                     }
                 }
-                AdaptiveScrollbar(
-                    state = listState,
-                    modifier = Modifier.align(Alignment.CenterEnd)
-                )
             }
         }
     }
