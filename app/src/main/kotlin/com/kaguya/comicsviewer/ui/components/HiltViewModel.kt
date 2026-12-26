@@ -1,8 +1,8 @@
 package com.kaguya.comicsviewer.ui.components
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -16,7 +16,7 @@ inline fun <reified VM : ViewModel> kaguyaHiltViewModel(): VM {
     val owner = checkNotNull(LocalViewModelStoreOwner.current) {
         "No ViewModelStoreOwner provided"
     }
-    val factory = (LocalContext.current as? ComponentActivity)?.defaultViewModelProviderFactory
+    val factory = (LocalActivity.current as? ComponentActivity)?.defaultViewModelProviderFactory
     return if (factory != null) {
         viewModel(modelClass = VM::class.java, viewModelStoreOwner = owner, factory = factory)
     } else {

@@ -2,9 +2,9 @@ package com.kaguya.comicsviewer.ui.sources
 
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,8 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -55,10 +55,10 @@ import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -78,7 +78,6 @@ import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.Ok
-import top.yukonga.miuix.kmp.icon.symbol.Pause
 import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
@@ -105,12 +104,12 @@ fun SourcesScreen(
     var renameTarget by remember { mutableStateOf<ComicSource?>(null) }
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
+    val nearbyPermissionDeniedText = stringResource(R.string.toast_nearby_permission_denied)
+    val localSourceTypeLabel = stringResource(R.string.source_type_local)
 
     LaunchedEffect(Unit) {
         viewModel.toastEvents.collect { event ->
-            val msg = if (event.args.isEmpty()) context.getString(event.resId)
-            else context.getString(event.resId, *event.args)
-            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -132,7 +131,7 @@ fun SourcesScreen(
         if (result.values.all { it } && NearbyDevicePermission.isGranted(context)) {
             onAddSmb()
         } else {
-            Toast.makeText(context, context.getString(R.string.toast_nearby_permission_denied), Toast.LENGTH_LONG).show()
+            Toast.makeText(context, nearbyPermissionDeniedText, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -202,7 +201,7 @@ fun SourcesScreen(
                     ArrowPreference(
                         title = stringResource(R.string.add_source),
                         onClick = {
-                            pendingLocalName = context.getString(R.string.source_type_local) + " ${sources.size + 1}"
+                            pendingLocalName = "$localSourceTypeLabel ${sources.size + 1}"
                             localPicker.launch(null)
                         }
                     )
@@ -366,6 +365,8 @@ private fun RenameSourceDialog(
     }
 }
 
+private data class StatusMessage(val resId: Int, val args: Array<out Any>)
+
 @Composable
 fun AddSmbScreen(
     onBack: () -> Unit,
@@ -387,7 +388,7 @@ fun AddSmbScreen(
     var currentPath by remember { mutableStateOf(listOf<String>()) }
     var dirEntries by remember { mutableStateOf<List<SmbClient.DirEntry>>(emptyList()) }
 
-    var statusMsg by remember { mutableStateOf<String?>(null) }
+    var status by remember { mutableStateOf<StatusMessage?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -397,7 +398,7 @@ fun AddSmbScreen(
     fun loadDir(shareName: String, pathSegments: List<String>) {
         scope.launch {
             isLoading = true
-            statusMsg = null
+            status = null
             val pathStr = pathSegments.joinToString("/")
             val entries = smbClient.listDirEntries(host, portNum, user, pass, shareName, pathStr)
             dirEntries = entries.getOrDefault(emptyList())
@@ -480,7 +481,7 @@ fun AddSmbScreen(
                     onClick = {
                         scope.launch {
                             isLoading = true
-                            statusMsg = null
+                            status = null
                             connected = false
                             shares = emptyList()
                             share = ""
@@ -490,16 +491,19 @@ fun AddSmbScreen(
                             val result = smbClient.testConnection(host, portNum, user, pass)
                             if (result.isSuccess) {
                                 statusIsError = false
-                                statusMsg = context.getString(R.string.connection_success)
+                                status = StatusMessage(R.string.connection_success, emptyArray())
                                 val sharesResult = smbClient.listShares(host, portNum, user, pass)
                                 shares = sharesResult.getOrDefault(emptyList())
                                 connected = true
                                 if (shares.isEmpty()) {
-                                    statusMsg = context.getString(R.string.connection_no_shares)
+                                    status = StatusMessage(R.string.connection_no_shares, emptyArray())
                                 }
                             } else {
                                 statusIsError = true
-                                statusMsg = context.getString(R.string.connection_failed, result.exceptionOrNull()?.message ?: "")
+                                status = StatusMessage(
+                                    R.string.connection_failed,
+                                    arrayOf(result.exceptionOrNull()?.message ?: "")
+                                )
                             }
                             isLoading = false
                         }
@@ -514,9 +518,9 @@ fun AddSmbScreen(
                     Text(if (isLoading && !connected) stringResource(R.string.connection_testing) else stringResource(R.string.connect_and_list))
                 }
 
-                statusMsg?.let { msg ->
+                status?.let { msg ->
                     Text(
-                        msg,
+                        stringResource(msg.resId, *msg.args),
                         style = MiuixTheme.textStyles.footnote1,
                         color = if (statusIsError) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.primary
                     )

@@ -32,8 +32,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -61,9 +61,8 @@ import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.LinearProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
-import top.yukonga.miuix.kmp.basic.verticalScrollBar
-import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.verticalScrollBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
@@ -75,6 +74,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Clear
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Tune
+import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.popup.OverlayDropdownPopup
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
@@ -113,9 +113,7 @@ fun LibraryScreen(
 
     LaunchedEffect(Unit) {
         viewModel.toastEvents.collect { event ->
-            val msg = if (event.args.isEmpty()) context.getString(event.resId)
-            else context.getString(event.resId, *event.args)
-            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+            Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -137,9 +135,9 @@ fun LibraryScreen(
                 actions = {
                     var showOptions by remember { mutableStateOf(false) }
                     val labels = mapOf(
-                        ComicSortField.NAME to R.string.sort_name,
-                        ComicSortField.SIZE to R.string.sort_size,
-                        ComicSortField.DATE to R.string.sort_date
+                        ComicSortField.NAME to stringResource(R.string.sort_name),
+                        ComicSortField.SIZE to stringResource(R.string.sort_size),
+                        ComicSortField.DATE to stringResource(R.string.sort_date)
                     )
                     val sortEntry = remember(state.sortField, state.sortAscending, labels) {
                         DropdownEntry(
@@ -147,7 +145,7 @@ fun LibraryScreen(
                                 val isCurrent = state.sortField == field
                                 val arrow = if (state.sortAscending) "↑" else "↓"
                                 DropdownItem(
-                                    text = context.getString(labels[field] ?: R.string.sort_name) +
+                                    text = (labels[field] ?: labels.getValue(ComicSortField.NAME)) +
                                         if (isCurrent) " $arrow" else "",
                                     selected = isCurrent,
                                     onClick = {

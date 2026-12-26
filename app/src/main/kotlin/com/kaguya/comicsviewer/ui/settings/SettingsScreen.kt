@@ -1,10 +1,11 @@
 package com.kaguya.comicsviewer.ui.settings
 
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,7 +16,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -78,8 +78,7 @@ fun SettingsScreen(
                     LocaleHelper.LANG_EN_US to "en-US",
                     LocaleHelper.LANG_JA_JP to "ja-JP"
                 )
-                @Suppress("ComposeLocalActivityCast")
-                val activity = LocalContext.current as? ComponentActivity
+                val activity = LocalActivity.current as? ComponentActivity
                 SettingsCard {
                     ArrowPreference(
                         title = stringResource(R.string.appearance_title),

@@ -1,9 +1,10 @@
 package com.kaguya.comicsviewer.ui.library
 
-import com.kaguya.comicsviewer.R
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.data.prefs.SettingsRepository
 import com.kaguya.comicsviewer.data.repository.ComicRepository
 import com.kaguya.comicsviewer.domain.model.CacheState
@@ -15,7 +16,9 @@ import com.kaguya.comicsviewer.domain.usecase.CancelDownloadUseCase
 import com.kaguya.comicsviewer.domain.usecase.DownloadComicUseCase
 import com.kaguya.comicsviewer.domain.usecase.ScanSourceUseCase
 import com.kaguya.comicsviewer.util.ToastEvent
+import com.kaguya.comicsviewer.util.toastEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -79,7 +82,8 @@ class LibraryViewModel @Inject constructor(
     private val scanUseCase: ScanSourceUseCase,
     private val downloadUseCase: DownloadComicUseCase,
     private val cancelDownloadUseCase: CancelDownloadUseCase,
-    private val settings: SettingsRepository
+    private val settings: SettingsRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -272,7 +276,7 @@ class LibraryViewModel @Inject constructor(
     /** 在后台索引所有启用的源（不阻塞 UI，可切页面 / 退到后台）。 */
     fun scanAll() {
         scanUseCase.startScanAll()
-        _toastEvents.tryEmit(ToastEvent(R.string.toast_indexing_started, emptyArray()))
+        _toastEvents.tryEmit(appContext.toastEvent(R.string.toast_indexing_started))
     }
 
     /** 在后台索引单个源。 */
@@ -280,7 +284,7 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch {
             val source = repository.listEnabledSources().firstOrNull { it.id == sourceId } ?: return@launch
             scanUseCase.startScan(source)
-            _toastEvents.tryEmit(ToastEvent(R.string.toast_indexing_started_named, arrayOf(source.name)))
+            _toastEvents.tryEmit(appContext.toastEvent(R.string.toast_indexing_started_named, source.name))
         }
     }
 

@@ -3,6 +3,7 @@ package com.kaguya.comicsviewer.ui.reader
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -31,7 +32,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,17 +52,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.kaguya.comicsviewer.R
+import com.kaguya.comicsviewer.domain.model.ComicPage
+import com.kaguya.comicsviewer.domain.model.ReadingMode
 import com.kaguya.comicsviewer.ui.components.DialogAction
 import com.kaguya.comicsviewer.ui.components.DialogActionRow
 import com.kaguya.comicsviewer.ui.components.SymbolIcon
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
-import com.kaguya.comicsviewer.domain.model.ComicPage
-import com.kaguya.comicsviewer.domain.model.ReadingMode
 import kotlinx.coroutines.flow.distinctUntilChanged
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
-import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
@@ -82,7 +82,7 @@ fun ReaderScreen(
 ) {
     val context = LocalContext.current
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val activity = context as? ComponentActivity
+    val activity = LocalActivity.current as? ComponentActivity
 
     LaunchedEffect(comicId) { viewModel.load(comicId) }
 
@@ -98,6 +98,9 @@ fun ReaderScreen(
     var showJumpDialog by remember { mutableStateOf(false) }
     val readerBackground = Color.Black
     val overlayText = Color.White
+    val modePagedToast = stringResource(R.string.current_mode, stringResource(R.string.mode_paged))
+    val modeContinuousToast = stringResource(R.string.current_mode, stringResource(R.string.mode_continuous))
+    val modeWebtoonToast = stringResource(R.string.current_mode, stringResource(R.string.mode_webtoon))
 
     Box(
         modifier = Modifier
@@ -171,12 +174,12 @@ fun ReaderScreen(
                             ReadingMode.WEBTOON -> ReadingMode.PAGED
                         }
                         viewModel.setMode(nextMode)
-                        val modeName = when (nextMode) {
-                            ReadingMode.PAGED -> context.getString(R.string.mode_paged)
-                            ReadingMode.CONTINUOUS -> context.getString(R.string.mode_continuous)
-                            ReadingMode.WEBTOON -> context.getString(R.string.mode_webtoon)
+                        val toastText = when (nextMode) {
+                            ReadingMode.PAGED -> modePagedToast
+                            ReadingMode.CONTINUOUS -> modeContinuousToast
+                            ReadingMode.WEBTOON -> modeWebtoonToast
                         }
-                        Toast.makeText(context, context.getString(R.string.current_mode, modeName), Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, toastText, Toast.LENGTH_SHORT).show()
                     }) {
                         SymbolIcon(MiuixIcons.Symbol.SwapSmallWindows, null, tint = Color.White)
                     }

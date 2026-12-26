@@ -1,8 +1,8 @@
 package com.kaguya.comicsviewer.ui.components
 
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.runtime.Composable
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter

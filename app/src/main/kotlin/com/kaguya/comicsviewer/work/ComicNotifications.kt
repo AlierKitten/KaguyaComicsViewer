@@ -1,6 +1,5 @@
 package com.kaguya.comicsviewer.work
 
-import com.kaguya.comicsviewer.R
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -9,6 +8,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.getSystemService
 import com.kaguya.comicsviewer.MainActivity
+import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.notification.NotificationChannels
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.Locale

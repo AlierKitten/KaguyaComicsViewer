@@ -1,7 +1,10 @@
 package com.kaguya.comicsviewer.ui.settings
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,8 +38,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -47,7 +48,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.ui.components.DialogAction
@@ -329,11 +329,13 @@ private fun CylinderStatistics(
         animateFloatAsState(targetValue = target, label = "storageLegendAlpha").value
     }
     val density = LocalDensity.current
-    val geometry by derivedStateOf {
-        val heightPx = with(density) { CylinderChartHeight.toPx() }
-        val widthPx = with(density) { CylinderWidth.toPx() }
-        val leftPx = with(density) { CylinderLeft.toPx() }
-        calculateCylinderGeometry(items, leftPx, widthPx, heightPx)
+    val geometry by remember(items, density) {
+        derivedStateOf {
+            val heightPx = with(density) { CylinderChartHeight.toPx() }
+            val widthPx = with(density) { CylinderWidth.toPx() }
+            val leftPx = with(density) { CylinderLeft.toPx() }
+            calculateCylinderGeometry(items, leftPx, widthPx, heightPx)
+        }
     }
 
     val legendLeftPx = with(density) { (geometry.right + LegendGap.toPx()).roundToInt() }
