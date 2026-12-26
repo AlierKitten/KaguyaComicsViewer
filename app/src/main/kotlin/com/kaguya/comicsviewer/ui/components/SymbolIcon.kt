@@ -6,13 +6,14 @@ import androidx.compose.runtime.Composable
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.theme.LocalContentColor
 
 @Composable
 fun SymbolIcon(
     symbol: VariableSymbol,
     contentDescription: String? = null,
     modifier: Modifier = Modifier,
-    tint: Color = Color.Unspecified
+    tint: Color = LocalContentColor.current
 ) {
     Icon(
         painter = rememberSymbolPainter(symbol),

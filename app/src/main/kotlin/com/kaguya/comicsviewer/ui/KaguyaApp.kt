@@ -52,6 +52,7 @@ import com.kaguya.comicsviewer.ui.reader.ReaderScreen
 import com.kaguya.comicsviewer.ui.settings.AppearanceScreen
 import com.kaguya.comicsviewer.ui.settings.SettingsScreen
 import com.kaguya.comicsviewer.ui.settings.StorageScreen
+import com.kaguya.comicsviewer.ui.sources.AddSmbScreen
 import com.kaguya.comicsviewer.ui.sources.SourcesScreen
 
 @Serializable
@@ -63,6 +64,7 @@ sealed interface Route : NavKey {
     @Serializable data object Storage : Route
     @Serializable data object Appearance : Route
     @Serializable data class Reader(val comicId: Long) : Route
+    @Serializable data object AddSmb : Route
 }
 
 private data class TabItem(
@@ -94,7 +96,7 @@ fun KaguyaApp() {
         )
     }
     val showBar = current !is Route.Reader && current !is Route.Storage &&
-        current !is Route.Appearance && current !is Route.Sources
+        current !is Route.Appearance && current !is Route.Sources && current !is Route.AddSmb
     val selectedIndex = tabs.indexOfFirst { it.route::class == current::class }.coerceAtLeast(0)
 
     fun switchTab(index: Int) {
@@ -169,7 +171,13 @@ fun KaguyaApp() {
                         )
                     }
                     entry<Route.Sources> {
-                        SourcesScreen(onBack = { backStack.removeLastOrNull() })
+                        SourcesScreen(
+                            onBack = { backStack.removeLastOrNull() },
+                            onAddSmb = { backStack.add(Route.AddSmb) }
+                        )
+                    }
+                    entry<Route.AddSmb> {
+                        AddSmbScreen(onBack = { backStack.removeLastOrNull() })
                     }
                     entry<Route.Settings> {
                         SettingsScreen(
