@@ -2,7 +2,6 @@ package com.kaguya.comicsviewer.ui.settings
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
@@ -37,6 +35,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -46,7 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kaguya.comicsviewer.R
@@ -179,7 +179,6 @@ fun StorageScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                val darkSurface = MiuixTheme.colorScheme.surface.luminance() < 0.5f
                 val items = listOf(
                     StorageSlice(
                         id = "cache",
@@ -194,13 +193,6 @@ fun StorageScreen(
                         valueText = state.coverSize,
                         weight = state.coverBytes,
                         color = StorageColors.Covers
-                    ),
-                    StorageSlice(
-                        id = "free",
-                        label = stringResource(R.string.storage_free),
-                        valueText = state.freeSpace,
-                        weight = state.freeBytes,
-                        color = if (darkSurface) StorageColors.DarkOther else StorageColors.Other
                     )
                 )
                 CylinderStatistics(items = items, modifier = Modifier.fillMaxWidth())
@@ -243,8 +235,6 @@ private fun StorageCard(content: @Composable ColumnScope.() -> Unit) {
 private object StorageColors {
     val Cache = Color(0xFFFCD231)
     val Covers = Color(0xFF3193FB)
-    val Other = Color(0xFFF9DA2BC)
-    val DarkOther = Color(0xFF666F8E)
 }
 
 private data class StorageSlice(
@@ -357,10 +347,23 @@ private fun CylinderStatistics(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(geometry) {
-                    detectTapGestures { offset ->
-                        val hit = geometry.segmentIndexAt(offset.y)
-                            ?.takeIf { offset.x in geometry.left..geometry.right }
-                        selectedIndex = if (hit != null && hit == selectedIndex) -1 else (hit ?: -1)
+                    awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false)
+                        fun updateSelection(x: Float, y: Float) {
+                            selectedIndex = geometry.segmentIndexAt(y)
+                                ?.takeIf { x in geometry.left - 24.dp.toPx()..geometry.right + 24.dp.toPx() }
+                                ?: -1
+                        }
+                        updateSelection(down.position.x, down.position.y)
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            if (event.type == PointerEventType.Move) {
+                                val pointer = event.changes.firstOrNull()
+                                if (pointer != null) updateSelection(pointer.position.x, pointer.position.y)
+                            }
+                            if (event.changes.all { !it.pressed }) break
+                        }
+                        selectedIndex = -1
                     }
                 }
                 .semantics { contentDescription = "存储占用统计" }
@@ -398,17 +401,15 @@ private fun CylinderStatistics(
                 }
             }
 
-            // 选中分段时，从柱子边缘绘制折线连到对应固定位置的图例色点
+            // 选中分段时绘制两段式折线：第一段从柱子边缘斜向拐点，第二段水平连到图例色点
             val selected = geometry.segments.getOrNull(selectedIndex)
             if (selected != null) {
                 val lineColor = items[selectedIndex].color
                 val start = Offset(geometry.right, selected.centerY)
-                val elbowX = geometry.right + 14.dp.toPx()
                 val end = Offset(legendLeftPx + legendDotOffsetPx, legendCenterY(selectedIndex))
-                val elbow = Offset(elbowX, end.y)
+                val elbow = Offset(geometry.right + 14.dp.toPx(), end.y)
                 val strokeWidth = 1.5.dp.toPx()
-                drawLine(lineColor, start, Offset(elbowX, start.y), strokeWidth = strokeWidth)
-                drawLine(lineColor, Offset(elbowX, start.y), elbow, strokeWidth = strokeWidth)
+                drawLine(lineColor, start, elbow, strokeWidth = strokeWidth)
                 drawLine(lineColor, elbow, end, strokeWidth = strokeWidth)
             }
         }
@@ -421,19 +422,8 @@ private fun CylinderStatistics(
                     .offset { IntOffset(x = legendLeftPx, y = rowTop) }
                     .width(with(density) { LegendWidth.toPx().toDp() })
                     .height(LegendRowHeight)
-                    .then(
-                        if (selectedIndex == index) {
-                            Modifier.background(
-                                MiuixTheme.colorScheme.surfaceContainer,
-                                RoundedCornerShape(12.dp)
-                            )
-                        } else Modifier
-                    )
                     .graphicsLayer { alpha = legendAlphas.getOrNull(index) ?: 1f }
                     .padding(horizontal = 10.dp)
-                    .clickable {
-                        selectedIndex = if (selectedIndex == index) -1 else index
-                    }
                     .semantics(mergeDescendants = true) {
                         contentDescription = "${item.label}, ${item.valueText}"
                     },
@@ -533,5 +523,3 @@ private fun lerpColor(a: Color, b: Color, fraction: Float): Color = Color(
     blue = a.blue + (b.blue - a.blue) * fraction,
     alpha = a.alpha,
 )
-
-private fun Color.luminance(): Float = 0.2126f * red + 0.7152f * green + 0.0722f * blue
