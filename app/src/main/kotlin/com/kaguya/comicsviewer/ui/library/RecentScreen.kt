@@ -51,7 +51,6 @@ import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
-import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
@@ -65,6 +64,7 @@ import java.io.File
 fun RecentScreen(
     onOpenReader: (Long) -> Unit,
     scrollToTopSignal: Long = 0L,
+    clearHistorySignal: Long = 0L,
     viewModel: LibraryViewModel = kaguyaHiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -77,6 +77,10 @@ fun RecentScreen(
 
     LaunchedEffect(scrollToTopSignal) {
         if (scrollToTopSignal > 0) scope.launch { listState.scrollToItem(0) }
+    }
+
+    LaunchedEffect(clearHistorySignal) {
+        if (clearHistorySignal > 0) viewModel.clearProgress()
     }
 
     LaunchedEffect(Unit) {
@@ -114,12 +118,7 @@ fun RecentScreen(
                 title = stringResource(R.string.tab_recent),
                 progressiveBlur = true,
                 backdrop = backdrop,
-                scrollBehavior = scrollBehavior,
-                actions = {
-                    GlassIconButton(onClick = { viewModel.clearProgress() }) {
-                        SymbolIcon(MiuixIcons.Symbol.Delete, stringResource(R.string.clear_history))
-                    }
-                }
+                scrollBehavior = scrollBehavior
             )
         }
     ) { padding ->

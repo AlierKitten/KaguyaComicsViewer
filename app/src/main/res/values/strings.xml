@@ -80,6 +80,7 @@
     <string name="empty_recent">No reading history</string>
     <string name="empty_recent_hint">Progress will appear here after you start reading or loading comics</string>
     <string name="clear_history">Clear history</string>
+    <string name="clear_history_confirm">This will clear all reading history. Continue?</string>
     <string name="finished">Finished</string>
     <string name="read_progress">Read %1$d / %2$s pages</string>
     <string name="state_ready">Ready</string>

@@ -72,6 +72,7 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.Clear
+import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.popup.OverlayDropdownPopup
@@ -83,6 +84,8 @@ import java.io.File
 fun LibraryScreen(
     onOpenReader: (Long) -> Unit,
     scrollToTopSignal: Long = 0L,
+    searchVisible: Boolean = false,
+    onSearchVisibleChange: (Boolean) -> Unit = {},
     viewModel: LibraryViewModel = kaguyaHiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -101,6 +104,10 @@ fun LibraryScreen(
                 LibraryDisplayMode.LIST -> scope.launch { listState.scrollToItem(0) }
             }
         }
+    }
+
+    LaunchedEffect(searchVisible) {
+        if (!searchVisible && state.query.isNotEmpty()) viewModel.clearQuery()
     }
 
     LaunchedEffect(Unit) {
@@ -194,21 +201,34 @@ fun LibraryScreen(
                 .layerBackdrop(backdrop)
                 .background(MiuixTheme.colorScheme.surface)
         ) {
-            top.yukonga.miuix.kmp.basic.TextField(
-                value = state.query,
-                onValueChange = viewModel::setQuery,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                label = stringResource(R.string.search_comics),
-                useLabelAsPlaceholder = true,
-                singleLine = true,
-                trailingIcon = {
-                    if (state.query.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.clearQuery() }) {
-                            SymbolIcon(MiuixIcons.Symbol.Clear, "清空")
+            androidx.compose.animation.AnimatedVisibility(
+                visible = searchVisible,
+                enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(),
+                exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()
+            ) {
+                top.yukonga.miuix.kmp.basic.TextField(
+                    value = state.query,
+                    onValueChange = viewModel::setQuery,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    label = stringResource(R.string.search_comics),
+                    useLabelAsPlaceholder = true,
+                    singleLine = true,
+                    trailingIcon = {
+                        if (state.query.isNotEmpty()) {
+                            IconButton(onClick = { viewModel.clearQuery() }) {
+                                SymbolIcon(MiuixIcons.Symbol.Clear, "清空")
+                            }
+                        } else {
+                            IconButton(onClick = {
+                                viewModel.clearQuery()
+                                onSearchVisibleChange(false)
+                            }) {
+                                SymbolIcon(MiuixIcons.Symbol.Close1, stringResource(R.string.cancel))
+                            }
                         }
                     }
-                }
-            )
+                )
+            }
 
             if (state.comics.isEmpty() && state.recent.isEmpty()) {
                 EmptyLibrary()

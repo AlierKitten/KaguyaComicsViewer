@@ -75,6 +75,7 @@
     <string name="empty_recent">まだ何もありません</string>
     <string name="empty_recent_hint">読書を始めると、ここに進捗が表示されます</string>
     <string name="clear_history">履歴を消す</string>
+    <string name="clear_history_confirm">すべての閲覧履歴を削除します。続けますか？</string>
     <string name="finished">読了</string>
     <string name="read_progress">%1$d / %2$s ページ読了</string>
     <string name="state_ready">準備完了</string>
