@@ -298,6 +298,16 @@ class LibraryViewModel @Inject constructor(
 
     /** 开始加载漫画，并追踪进度 */
     fun startLoading(comicId: Long, title: String) {
+        val current = _loadingProgress.value
+        if (current != null && current.comicId == comicId &&
+            current.state in listOf(
+                CacheState.PENDING, CacheState.DOWNLOADING,
+                CacheState.DOWNLOADED, CacheState.EXTRACTING
+            )
+        ) {
+            Log.d("LibraryViewModel", "startLoading ignored (already loading): comicId=$comicId")
+            return
+        }
         Log.d("LibraryViewModel", "startLoading: comicId=$comicId, title='$title'")
 
         viewModelScope.launch {
