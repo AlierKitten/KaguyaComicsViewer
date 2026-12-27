@@ -4,10 +4,12 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.Transaction
 import com.kaguya.comicsviewer.data.local.entity.ComicCacheEntity
 import com.kaguya.comicsviewer.data.local.entity.ComicCountEntity
 import com.kaguya.comicsviewer.data.local.entity.ComicEntity
 import com.kaguya.comicsviewer.data.local.entity.ReadingProgressEntity
+import com.kaguya.comicsviewer.domain.model.ComicArtistOverride
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -81,6 +83,17 @@ interface ComicDao {
 
     @Query("UPDATE comics SET page_count = :count WHERE id = :id")
     suspend fun updatePageCount(id: Long, count: Int)
+
+    @Query("SELECT * FROM comics WHERE id IN (:ids)")
+    suspend fun listByIds(ids: List<Long>): List<ComicEntity>
+
+    @Query("UPDATE comics SET artist = :artist, clean_title = :cleanTitle, artist_manual = 1 WHERE id = :comicId")
+    suspend fun updateComicArtist(comicId: Long, artist: String, cleanTitle: String)
+
+    @Transaction
+    suspend fun updateComicArtists(updates: List<ComicArtistOverride>) {
+        updates.forEach { updateComicArtist(it.comicId, it.artist, it.cleanTitle) }
+    }
 
     @Query("DELETE FROM reading_progress")
     suspend fun clearAllProgress()

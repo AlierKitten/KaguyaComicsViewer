@@ -1,19 +1,28 @@
 package com.kaguya.comicsviewer.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -34,9 +43,11 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kaguya.comicsviewer.R
+import com.kaguya.comicsviewer.data.prefs.CoverSize
 import com.kaguya.comicsviewer.domain.model.CacheState
 import com.kaguya.comicsviewer.ui.components.DialogAction
 import com.kaguya.comicsviewer.ui.components.DialogActionRow
+import com.kaguya.comicsviewer.ui.components.IndependentSearchPage
 import com.kaguya.comicsviewer.ui.components.LocalBottomNavigationSpace
 import com.kaguya.comicsviewer.ui.components.LocalTabletCenterObstructionStart
 import com.kaguya.comicsviewer.ui.components.LocalTabletTitleAlpha
@@ -44,10 +55,18 @@ import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
 import com.kaguya.comicsviewer.ui.components.shouldExpandTabletRail
 import com.kaguya.comicsviewer.ui.components.shouldUseTabletNavigation
 import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
+import com.kaguya.comicsviewer.ui.library.ArtistComicsScreen
+import com.kaguya.comicsviewer.ui.library.ArtistGroup
+import com.kaguya.comicsviewer.ui.library.ArtistGroupRow
+import com.kaguya.comicsviewer.ui.library.ArtistScreen
+import com.kaguya.comicsviewer.ui.library.ComicListItem
+import com.kaguya.comicsviewer.ui.library.ComicRow
 import com.kaguya.comicsviewer.ui.library.LibraryScreen
+import com.kaguya.comicsviewer.ui.library.LibraryUiState
 import com.kaguya.comicsviewer.ui.library.LibraryViewModel
 import com.kaguya.comicsviewer.ui.library.LoadingDialog
 import com.kaguya.comicsviewer.ui.library.RecentScreen
+import com.kaguya.comicsviewer.ui.library.handleComicClick
 import com.kaguya.comicsviewer.ui.reader.ReaderScreen
 import com.kaguya.comicsviewer.ui.settings.AboutScreen
 import com.kaguya.comicsviewer.ui.settings.AppearanceScreen
@@ -60,6 +79,7 @@ import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
@@ -73,10 +93,9 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
-import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Profile
 import top.yukonga.miuix.kmp.icon.symbol.Recent
-import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
@@ -96,6 +115,7 @@ sealed interface Route : NavKey {
     @Serializable data object Appearance : Route
     @Serializable data object About : Route
     @Serializable data class Reader(val comicId: Long) : Route
+    @Serializable data class ArtistComics(val artist: String) : Route
     @Serializable data object AddSmb : Route
 }
 
@@ -103,6 +123,8 @@ private data class TabItem(
     val label: Int,
     val icon: ImageVector
 )
+
+private enum class SearchScope { Library, Artist }
 
 @Composable
 fun KaguyaApp(
@@ -118,6 +140,7 @@ fun KaguyaApp(
         listOf(
             TabItem(R.string.tab_library, MiuixIcons.Symbol.Book.toImageVector(SymbolWeights.Regular)),
             TabItem(R.string.tab_recent, MiuixIcons.Symbol.Recent.toImageVector(SymbolWeights.Regular)),
+            TabItem(R.string.tab_artist, MiuixIcons.Symbol.Profile.toImageVector(SymbolWeights.Regular)),
             TabItem(R.string.tab_settings, MiuixIcons.Symbol.Settings.toImageVector(SymbolWeights.Regular))
         )
     }
@@ -129,14 +152,18 @@ fun KaguyaApp(
 
     // 点击已选中的 Tab 时自增，用于通知对应页面滚动到顶部
     var scrollToTopSignal by remember { mutableLongStateOf(0L) }
-    // 漫画库搜索栏展开状态（仅漫画库 tab 显示）
-    var librarySearchVisible by remember { mutableStateOf(false) }
     // 清除阅读记录确认弹窗
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     // 自增通知继续阅读页执行清除
     var clearHistorySignal by remember { mutableLongStateOf(0L) }
+    // 独立搜索页作用域与艺术家搜索词
+    var searchScope by remember { mutableStateOf<SearchScope?>(null) }
+    var artistSearchQuery by remember { mutableStateOf("") }
 
-    val showBar = current is Route.Home
+    val showBar = current is Route.Home && searchScope == null
+    val libraryViewModel: LibraryViewModel = kaguyaHiltViewModel()
+    val libraryState by libraryViewModel.state.collectAsStateWithLifecycle()
+    val loadingProgress by libraryViewModel.loadingProgress.collectAsStateWithLifecycle()
     val isTablet = enableTabletOptimization && shouldUseTabletNavigation()
     val expandRail = shouldExpandTabletRail()
     val railState = rememberGlassNavigationRailState(initialExpanded = expandRail)
@@ -184,7 +211,6 @@ fun KaguyaApp(
         if (index == selectedIndex) {
             scrollToTopSignal++
         } else {
-            librarySearchVisible = false
             coroutineScope.launch {
                 pagerState.animateScrollToPage(index)
             }
@@ -194,6 +220,29 @@ fun KaguyaApp(
     fun openReader(comicId: Long) {
         if (backStack.none { it == Route.Reader(comicId) }) {
             backStack.add(Route.Reader(comicId))
+        }
+    }
+
+    // 提升到顶层订阅一次：无论从漫画库、继续阅读还是艺术家漫画列表点击漫画，
+    // 加载进度弹窗与 READY 自动跳转阅读器都能正常工作，且避免多页面重复订阅。
+    LaunchedEffect(loadingProgress?.state) {
+        if (loadingProgress?.state == CacheState.READY) {
+            val comicId = loadingProgress!!.comicId
+            libraryViewModel.dismissLoading()
+            openReader(comicId)
+        }
+    }
+    loadingProgress?.let { lp ->
+        if (lp.state in listOf(
+                CacheState.DOWNLOADING, CacheState.EXTRACTING,
+                CacheState.DOWNLOADED, CacheState.PENDING, CacheState.FAILED
+            )
+        ) {
+            LoadingDialog(
+                progress = lp,
+                onDismiss = { libraryViewModel.dismissLoading() },
+                onCancel = { libraryViewModel.cancelLoading(lp.comicId) }
+            )
         }
     }
 
@@ -228,23 +277,6 @@ fun KaguyaApp(
         )
     }
 
-    val searchAction: @Composable () -> Unit = {
-        GlassIconButton(
-            onClick = { librarySearchVisible = !librarySearchVisible },
-            backdrop = backdrop,
-            size = if (isTablet) GlassTopAppBarDefaults.ButtonSize else GlassNavigationBarDefaults.Height,
-            shadow = if (isTablet) GlassShadows.Regular else GlassShadows.Float,
-        ) {
-            Icon(
-                painter = rememberSymbolPainter(
-                    if (librarySearchVisible) MiuixIcons.Symbol.Close1 else MiuixIcons.Symbol.Search
-                ),
-                contentDescription = stringResource(R.string.search_comics),
-                modifier = Modifier.size(28.dp),
-                tint = MiuixTheme.colorScheme.onSurface
-            )
-        }
-    }
     val clearHistoryAction: @Composable () -> Unit = {
         GlassIconButton(
             onClick = { showClearHistoryDialog = true },
@@ -280,32 +312,6 @@ fun KaguyaApp(
                         modifier = Modifier.fillMaxSize()
                     ) {
                     entry<Route.Home> {
-                        val libraryViewModel: LibraryViewModel = kaguyaHiltViewModel()
-                        val loadingProgress by libraryViewModel.loadingProgress.collectAsStateWithLifecycle()
-
-                        // 加载完成自动打开阅读器与加载弹窗只在此处订阅一次，
-                        // 避免 LibraryScreen / RecentScreen 同时组合时重复触发导航。
-                        LaunchedEffect(loadingProgress?.state) {
-                            if (loadingProgress?.state == CacheState.READY) {
-                                val comicId = loadingProgress!!.comicId
-                                libraryViewModel.dismissLoading()
-                                openReader(comicId)
-                            }
-                        }
-                        loadingProgress?.let { lp ->
-                            if (lp.state in listOf(
-                                    CacheState.DOWNLOADING, CacheState.EXTRACTING,
-                                    CacheState.DOWNLOADED, CacheState.PENDING, CacheState.FAILED
-                                )
-                            ) {
-                                LoadingDialog(
-                                    progress = lp,
-                                    onDismiss = { libraryViewModel.dismissLoading() },
-                                    onCancel = { libraryViewModel.cancelLoading(lp.comicId) }
-                                )
-                            }
-                        }
-
                         Box(Modifier.fillMaxSize().windowInsetsPadding(railContentInsets)) {
                             HorizontalPager(
                                 state = pagerState,
@@ -316,18 +322,30 @@ fun KaguyaApp(
                                 when (page) {
                                     0 -> LibraryScreen(
                                         onOpenReader = { id -> openReader(id) },
+                                        onOpenSearch = {
+                                            libraryViewModel.clearQuery()
+                                            searchScope = SearchScope.Library
+                                        },
                                         scrollToTopSignal = scrollToTopSignal,
-                                        searchVisible = librarySearchVisible,
-                                        onSearchVisibleChange = { librarySearchVisible = it },
-                                        tabletAction = searchAction.takeIf { isTablet && selectedIndex == 0 }
+                                        viewModel = libraryViewModel
                                     )
                                     1 -> RecentScreen(
                                         onOpenReader = { id -> openReader(id) },
                                         scrollToTopSignal = scrollToTopSignal,
                                         clearHistorySignal = clearHistorySignal,
-                                        tabletAction = clearHistoryAction.takeIf { isTablet && selectedIndex == 1 }
+                                        tabletAction = clearHistoryAction.takeIf { isTablet && selectedIndex == 1 },
+                                        viewModel = libraryViewModel
                                     )
-                                    2 -> SettingsScreen(
+                                    2 -> ArtistScreen(
+                                        onOpenArtist = { artist -> backStack.add(Route.ArtistComics(artist)) },
+                                        onOpenSearch = {
+                                            artistSearchQuery = ""
+                                            searchScope = SearchScope.Artist
+                                        },
+                                        scrollToTopSignal = scrollToTopSignal,
+                                        viewModel = libraryViewModel
+                                    )
+                                    3 -> SettingsScreen(
                                         onOpenStorage = { backStack.add(Route.Storage) },
                                         onOpenAppearance = { backStack.add(Route.Appearance) },
                                         onOpenSources = { backStack.add(Route.Sources) },
@@ -336,6 +354,14 @@ fun KaguyaApp(
                                 }
                             }
                         }
+                    }
+                    entry<Route.ArtistComics> { route ->
+                        ArtistComicsScreen(
+                            artist = route.artist,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenReader = { id -> openReader(id) },
+                            viewModel = libraryViewModel
+                        )
                     }
                     entry<Route.Sources> {
                         SourcesScreen(
@@ -386,15 +412,127 @@ fun KaguyaApp(
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .padding(horizontal = 24.dp),
-                        trailingAction = when (selectedIndex) {
-                            0 -> searchAction
-                            1 -> clearHistoryAction
-                            else -> null
-                        }
+                        trailingAction = clearHistoryAction.takeIf { selectedIndex == 1 }
                     )
+                }
+            }
+            val activeScope = searchScope
+            if (activeScope != null && current is Route.Home) {
+                IndependentSearchPage(
+                    query = if (activeScope == SearchScope.Library) libraryState.query else artistSearchQuery,
+                    onQueryChange = { query ->
+                        if (activeScope == SearchScope.Library) libraryViewModel.setQuery(query)
+                        else artistSearchQuery = query
+                    },
+                    onDismiss = {
+                        if (activeScope == SearchScope.Library) libraryViewModel.clearQuery()
+                        else artistSearchQuery = ""
+                        searchScope = null
+                    },
+                    label = stringResource(
+                        if (activeScope == SearchScope.Library) R.string.search_comics else R.string.artist_search
+                    ),
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    if (activeScope == SearchScope.Library) {
+                        LibrarySearchResults(
+                            state = libraryState,
+                            onOpenReader = { id -> openReader(id) },
+                            viewModel = libraryViewModel
+                        )
+                    } else {
+                        ArtistSearchResults(
+                            query = artistSearchQuery,
+                            groups = libraryState.artistGroups,
+                            onOpenArtist = { artist ->
+                                searchScope = null
+                                artistSearchQuery = ""
+                                backStack.add(Route.ArtistComics(artist))
+                            }
+                        )
+                    }
                 }
             }
         }
     }
+    }
+}
+
+@Composable
+private fun LibrarySearchResults(
+    state: LibraryUiState,
+    onOpenReader: (Long) -> Unit,
+    viewModel: LibraryViewModel
+) {
+    if (state.comics.isEmpty()) {
+        SearchEmptyState()
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(state.comics, key = { it.comic.id }) { row ->
+                ComicListItem(
+                    row,
+                    showCover = state.showCovers,
+                    coverWidth = CoverSize.listCoverWidthDp(state.coverSizeLevel).dp,
+                    onClick = { handleComicClick(row, onOpenReader, viewModel) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtistSearchResults(
+    query: String,
+    groups: List<ArtistGroup>,
+    onOpenArtist: (String) -> Unit
+) {
+    val filtered = remember(query, groups) {
+        val keyword = query.trim()
+        if (keyword.isEmpty()) groups
+        else groups.filter { it.artist.contains(keyword, ignoreCase = true) }
+    }
+    if (filtered.isEmpty()) {
+        SearchEmptyState()
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            items(filtered, key = { it.artist }) { group ->
+                ArtistGroupRow(group, onClick = { onOpenArtist(group.artist) })
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchEmptyState() {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "!",
+                    style = MiuixTheme.textStyles.title2,
+                    color = MiuixTheme.colorScheme.surface
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            Text(
+                stringResource(R.string.search_no_results),
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
+        }
     }
 }

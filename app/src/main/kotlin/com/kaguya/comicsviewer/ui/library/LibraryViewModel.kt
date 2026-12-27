@@ -10,12 +10,14 @@ import com.kaguya.comicsviewer.data.prefs.SettingsRepository
 import com.kaguya.comicsviewer.data.repository.ComicRepository
 import com.kaguya.comicsviewer.domain.model.CacheState
 import com.kaguya.comicsviewer.domain.model.Comic
+import com.kaguya.comicsviewer.domain.model.ComicArtistOverride
 import com.kaguya.comicsviewer.domain.model.ComicCache
 import com.kaguya.comicsviewer.domain.model.ComicSortField
 import com.kaguya.comicsviewer.domain.model.ComicSourceType
 import com.kaguya.comicsviewer.domain.usecase.CancelDownloadUseCase
 import com.kaguya.comicsviewer.domain.usecase.DownloadComicUseCase
 import com.kaguya.comicsviewer.domain.usecase.ScanSourceUseCase
+import com.kaguya.comicsviewer.util.ComicFilenameParser
 import com.kaguya.comicsviewer.util.ToastEvent
 import com.kaguya.comicsviewer.util.toastEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -40,13 +42,20 @@ import javax.inject.Inject
 
 enum class LibraryDisplayMode { GRID, LIST }
 
+data class ArtistGroup(
+    val artist: String,
+    val comics: List<ComicRow>
+)
+
 data class LibraryUiState(
     val isScanning: Boolean = false,
     val comics: List<ComicRow> = emptyList(),
     val recent: List<ComicRow> = emptyList(),
+    val artistGroups: List<ArtistGroup> = emptyList(),
     val query: String = "",
     val displayMode: LibraryDisplayMode = LibraryDisplayMode.GRID,
     val showCovers: Boolean = true,
+    val showCleanTitle: Boolean = true,
     val sortField: ComicSortField = ComicSortField.NAME,
     val sortAscending: Boolean = true,
     val coverSizeLevel: Int = CoverSize.DEFAULT_LEVEL
@@ -59,15 +68,21 @@ private data class DisplaySortPrefs(
     val sortAscending: Boolean,
     val enabledReady: Boolean,
     val enabledIds: Set<Long>,
-    val coverSizeLevel: Int = CoverSize.DEFAULT_LEVEL
+    val coverSizeLevel: Int = CoverSize.DEFAULT_LEVEL,
+    val showCleanTitle: Boolean = true
 )
 
 data class ComicRow(
     val comic: Comic,
     val cache: ComicCache?,
     val progress: Int,
-    val isFinished: Boolean = false
-)
+    val isFinished: Boolean = false,
+    val displayTitle: String = comic.cleanTitle.ifBlank { comic.title }
+) {
+    fun withDisplayTitle(clean: Boolean): ComicRow = copy(
+        displayTitle = if (clean) comic.cleanTitle.ifBlank { comic.title } else comic.title
+    )
+}
 
 data class LoadingProgress(
     val comicId: Long,
@@ -97,6 +112,7 @@ class LibraryViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     private val displayMode = MutableStateFlow(LibraryDisplayMode.GRID)
     private val showCovers = MutableStateFlow(true)
+    private val showCleanTitle = MutableStateFlow(true)
     private val sortField = MutableStateFlow(ComicSortField.NAME)
     private val sortAscending = MutableStateFlow(true)
     private val coverSizeLevel = MutableStateFlow(CoverSize.DEFAULT_LEVEL)
@@ -107,6 +123,7 @@ class LibraryViewModel @Inject constructor(
             settings.settings.collect { s ->
                 displayMode.value = LibraryDisplayMode.entries[s.libraryDisplayMode]
                 showCovers.value = s.showCovers
+                showCleanTitle.value = s.showCleanTitle
                 sortField.value = s.sortField
                 sortAscending.value = s.sortAscending
                 coverSizeLevel.value = s.coverSizeLevel
@@ -197,6 +214,8 @@ class LibraryViewModel @Inject constructor(
         DisplaySortPrefs(dm, scv, sf, asc, ready, ids)
     }.combine(coverSizeLevel) { prefs, level ->
         prefs.copy(coverSizeLevel = level)
+    }.combine(showCleanTitle) { prefs, clean ->
+        prefs.copy(showCleanTitle = clean)
     }
 
     fun sortComics(
@@ -204,10 +223,18 @@ class LibraryViewModel @Inject constructor(
         field: ComicSortField,
         ascending: Boolean
     ): List<ComicRow> {
+        val cleanName = { row: ComicRow -> row.comic.cleanTitle.ifBlank { row.comic.title }.lowercase() }
+        if (field == ComicSortField.ARTIST) {
+            val known = comics.filter { it.comic.artist != ComicFilenameParser.UNKNOWN_ARTIST }
+                .sortedWith(compareBy<ComicRow> { it.comic.artist.lowercase() }.thenBy(cleanName))
+            val unknown = comics.filter { it.comic.artist == ComicFilenameParser.UNKNOWN_ARTIST }
+            return (if (ascending) known else known.reversed()) + unknown
+        }
         val sorted = when (field) {
-            ComicSortField.NAME -> comics.sortedBy { it.comic.title.lowercase() }
+            ComicSortField.NAME -> comics.sortedBy(cleanName)
             ComicSortField.SIZE -> comics.sortedBy { it.comic.sizeBytes }
             ComicSortField.DATE -> comics.sortedBy { it.comic.addedAt }
+            ComicSortField.ARTIST -> error("unreachable")
         }
         return if (ascending) sorted else sorted.reversed()
     }
@@ -217,10 +244,12 @@ class LibraryViewModel @Inject constructor(
     ) { comics, recent, q, sc, prefs ->
         // 按源的启用/关闭做纯 UI 过滤：关闭的源仅隐藏，不删除数据、不重新索引
         // enabledReady 为 false（源列表尚未首帧就绪）时跳过过滤，避免冷启动空集合误杀全部漫画
-        val visibleComics = if (prefs.enabledReady)
+        val visibleComics = (if (prefs.enabledReady)
             comics.filter { it.comic.sourceId in prefs.enabledIds } else comics
-        val visibleRecent = if (prefs.enabledReady)
+            ).map { it.withDisplayTitle(prefs.showCleanTitle) }
+        val visibleRecent = (if (prefs.enabledReady)
             recent.filter { it.comic.sourceId in prefs.enabledIds } else recent
+            ).map { it.withDisplayTitle(prefs.showCleanTitle) }
         val filtered = if (q.isBlank()) {
             visibleComics
         } else {
@@ -229,17 +258,31 @@ class LibraryViewModel @Inject constructor(
                 visibleComics
             } else {
                 visibleComics.filter { row ->
-                    keywords.all { keyword -> row.comic.title.contains(keyword, ignoreCase = true) }
+                    keywords.all { keyword ->
+                        row.comic.title.contains(keyword, ignoreCase = true) ||
+                            row.comic.cleanTitle.contains(keyword, ignoreCase = true) ||
+                            row.comic.artist.contains(keyword, ignoreCase = true)
+                    }
                 }
             }
         }
+        val artistGroups = visibleComics.groupBy { it.comic.artist }
+            .map { (artist, rows) ->
+                ArtistGroup(artist, rows.sortedBy { it.displayTitle.lowercase() })
+            }
+            .sortedWith(
+                compareBy<ArtistGroup> { it.artist == ComicFilenameParser.UNKNOWN_ARTIST }
+                    .thenBy { it.artist.lowercase() }
+            )
         LibraryUiState(
             isScanning = sc,
             comics = sortComics(filtered, prefs.sortField, prefs.sortAscending),
             recent = visibleRecent,
+            artistGroups = artistGroups,
             query = q,
             displayMode = prefs.displayMode,
             showCovers = prefs.showCovers,
+            showCleanTitle = prefs.showCleanTitle,
             sortField = prefs.sortField,
             sortAscending = prefs.sortAscending,
             coverSizeLevel = prefs.coverSizeLevel
@@ -279,6 +322,23 @@ class LibraryViewModel @Inject constructor(
         val next = !sortAscending.value
         sortAscending.value = next
         viewModelScope.launch { settings.setSortAscending(next) }
+    }
+
+    /** 手工修改一批漫画的艺术家，并按新艺术家重算正式漫画名；后续重扫保留此修改。 */
+    fun updateArtist(comicIds: List<Long>, artist: String) {
+        if (comicIds.isEmpty()) return
+        val target = artist.trim().ifEmpty { ComicFilenameParser.UNKNOWN_ARTIST }
+        viewModelScope.launch {
+            val comics = repository.listComicsByIds(comicIds)
+            val updates = comics.map { comic ->
+                ComicArtistOverride(
+                    comicId = comic.id,
+                    artist = target,
+                    cleanTitle = ComicFilenameParser.reclean(comic.title, target)
+                )
+            }
+            if (updates.isNotEmpty()) repository.updateComicArtists(updates)
+        }
     }
 
     /** 在后台索引所有启用的源（不阻塞 UI，可切页面 / 退到后台）。 */

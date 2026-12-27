@@ -230,4 +230,18 @@
     <string name="notify_ready_title">Ready: %1$s</string>
     <string name="notify_ready_text">Tap to start reading</string>
     <string name="notify_failed_title">Couldn\'t load: %1$s</string>
+    <string name="tab_artist">Artists</string>
+    <string name="sort_artist">Artist</string>
+    <string name="show_clean_title">Show clean comic titles</string>
+    <string name="show_clean_title_summary">Hide artist and tags from file names</string>
+    <string name="artist_search">Search artists</string>
+    <string name="artist_comics_count">%1$d comics</string>
+    <string name="empty_artist">No artists found</string>
+    <string name="empty_artist_comics">No comics by this artist</string>
+    <string name="edit_artist_all">Edit Artist for All Comics</string>
+    <string name="edit_artist_all_summary">Move all %2$d comics under "%1$s" to the specified artist</string>
+    <string name="edit_artist_single">Edit Artist for This Comic</string>
+    <string name="edit_artist_single_summary">Change the artist of only this comic. Leave blank for #</string>
+    <string name="artist_name">Artist Name</string>
+    <string name="search_no_results">No results found</string>
 </resources>

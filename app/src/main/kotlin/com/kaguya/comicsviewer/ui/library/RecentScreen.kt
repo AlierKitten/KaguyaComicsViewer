@@ -246,7 +246,7 @@ private fun RecentListItem(
 
             Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(
-                    row.comic.title,
+                    row.displayTitle,
                     style = MiuixTheme.textStyles.subtitle,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis

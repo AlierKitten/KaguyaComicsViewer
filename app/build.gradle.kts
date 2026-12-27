@@ -29,8 +29,8 @@ android {
         applicationId = "com.kaguya.comicsviewer"
         minSdk = 33
         targetSdk = 37
-        versionCode = 202612275
-        versionName = "2.1.0"
+        versionCode = 202612279
+        versionName = "2.1.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
@@ -150,4 +150,7 @@ dependencies {
 
     // Coroutines
     implementation(libs.coroutines.android)
+
+    // Tests
+    testImplementation("junit:junit:4.13.2")
 }

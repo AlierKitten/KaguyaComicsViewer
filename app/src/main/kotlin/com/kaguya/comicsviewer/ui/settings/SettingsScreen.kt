@@ -155,7 +155,8 @@ fun SettingsScreen(
                     )
                     val launchPages = listOf(
                         DefaultLaunchPage.LIBRARY to stringResource(R.string.tab_library),
-                        DefaultLaunchPage.RECENT to stringResource(R.string.tab_recent)
+                        DefaultLaunchPage.RECENT to stringResource(R.string.tab_recent),
+                        DefaultLaunchPage.ARTIST to stringResource(R.string.tab_artist)
                     )
                     OverlayDropdownPreference(
                         title = stringResource(R.string.default_launch_page),

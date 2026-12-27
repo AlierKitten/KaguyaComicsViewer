@@ -5,6 +5,9 @@ enum class ComicSortField {
     /** 按名称。 */
     NAME,
 
+    /** 按艺术家。 */
+    ARTIST,
+
     /** 按大小。 */
     SIZE,
 

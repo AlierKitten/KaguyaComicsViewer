@@ -230,4 +230,18 @@
     <string name="notify_ready_title">已就绪：%1$s</string>
     <string name="notify_ready_text">点击即可开始阅读</string>
     <string name="notify_failed_title">加载失败：%1$s</string>
+    <string name="tab_artist">艺术家</string>
+    <string name="sort_artist">艺术家</string>
+    <string name="show_clean_title">显示正式漫画名</string>
+    <string name="show_clean_title_summary">隐藏文件名中的艺术家与标签</string>
+    <string name="artist_search">搜索艺术家</string>
+    <string name="artist_comics_count">%1$d 本</string>
+    <string name="empty_artist">暂无艺术家</string>
+    <string name="empty_artist_comics">该艺术家暂无漫画</string>
+    <string name="edit_artist_all">编辑全部漫画的艺术家</string>
+    <string name="edit_artist_all_summary">将「%1$s」下全部 %2$d 本漫画移动到指定艺术家</string>
+    <string name="edit_artist_single">编辑当前漫画的艺术家</string>
+    <string name="edit_artist_single_summary">仅修改当前这本漫画的艺术家，留空则归为 #</string>
+    <string name="artist_name">艺术家名称</string>
+    <string name="search_no_results">没有找到结果</string>
 </resources>

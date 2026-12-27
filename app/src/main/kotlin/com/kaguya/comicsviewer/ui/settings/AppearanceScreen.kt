@@ -159,6 +159,12 @@ fun AppearanceScreen(
                         }
                     )
                     SwitchPreference(
+                        title = stringResource(R.string.show_clean_title),
+                        summary = stringResource(R.string.show_clean_title_summary),
+                        checked = state.settings.showCleanTitle,
+                        onCheckedChange = viewModel::setShowCleanTitle
+                    )
+                    SwitchPreference(
                         title = stringResource(R.string.enable_tablet_optimization),
                         checked = state.settings.enableTabletOptimization,
                         onCheckedChange = viewModel::setEnableTabletOptimization
