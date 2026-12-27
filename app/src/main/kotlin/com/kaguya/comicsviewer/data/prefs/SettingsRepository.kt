@@ -38,6 +38,7 @@ data class AppSettings(
     val autoMarkRead: Boolean,
     val libraryDisplayMode: Int = 0,
     val showCovers: Boolean = true,
+    val showCleanTitle: Boolean = true,
     val indexCoverOnScan: Boolean = true,
     val sortField: ComicSortField = ComicSortField.NAME,
     val sortAscending: Boolean = true,
@@ -59,6 +60,7 @@ class SettingsRepository @Inject constructor() {
     private val keyAutoMarkRead = "auto_mark_read"
     private val keyLibraryDisplayMode = "library_display_mode"
     private val keyShowCovers = "show_covers"
+    private val keyShowCleanTitle = "show_clean_title"
     private val keyIndexCoverOnScan = "index_cover_on_scan"
     private val keySortField = "sort_field"
     private val keySortAscending = "sort_ascending"
@@ -76,6 +78,7 @@ class SettingsRepository @Inject constructor() {
         autoMarkRead = kv.decodeBool(keyAutoMarkRead, false),
         libraryDisplayMode = kv.decodeInt(keyLibraryDisplayMode, 0),
         showCovers = kv.decodeBool(keyShowCovers, true),
+        showCleanTitle = kv.decodeBool(keyShowCleanTitle, true),
         indexCoverOnScan = kv.decodeBool(keyIndexCoverOnScan, true),
         sortField = kv.decodeString(keySortField)?.let { runCatching { ComicSortField.valueOf(it) }.getOrNull() }
             ?: ComicSortField.NAME,
@@ -120,6 +123,11 @@ class SettingsRepository @Inject constructor() {
 
     fun setShowCovers(enabled: Boolean) {
         kv.encode(keyShowCovers, enabled)
+        emit()
+    }
+
+    fun setShowCleanTitle(enabled: Boolean) {
+        kv.encode(keyShowCleanTitle, enabled)
         emit()
     }
 

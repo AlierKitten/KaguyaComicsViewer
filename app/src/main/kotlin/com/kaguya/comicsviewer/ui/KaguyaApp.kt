@@ -44,6 +44,8 @@ import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
 import com.kaguya.comicsviewer.ui.components.shouldExpandTabletRail
 import com.kaguya.comicsviewer.ui.components.shouldUseTabletNavigation
 import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
+import com.kaguya.comicsviewer.ui.library.ArtistComicsScreen
+import com.kaguya.comicsviewer.ui.library.ArtistScreen
 import com.kaguya.comicsviewer.ui.library.LibraryScreen
 import com.kaguya.comicsviewer.ui.library.LibraryViewModel
 import com.kaguya.comicsviewer.ui.library.LoadingDialog
@@ -75,6 +77,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Profile
 import top.yukonga.miuix.kmp.icon.symbol.Recent
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Settings
@@ -96,6 +99,7 @@ sealed interface Route : NavKey {
     @Serializable data object Appearance : Route
     @Serializable data object About : Route
     @Serializable data class Reader(val comicId: Long) : Route
+    @Serializable data class ArtistComics(val artist: String) : Route
     @Serializable data object AddSmb : Route
 }
 
@@ -118,6 +122,7 @@ fun KaguyaApp(
         listOf(
             TabItem(R.string.tab_library, MiuixIcons.Symbol.Book.toImageVector(SymbolWeights.Regular)),
             TabItem(R.string.tab_recent, MiuixIcons.Symbol.Recent.toImageVector(SymbolWeights.Regular)),
+            TabItem(R.string.tab_artist, MiuixIcons.Symbol.Profile.toImageVector(SymbolWeights.Regular)),
             TabItem(R.string.tab_settings, MiuixIcons.Symbol.Settings.toImageVector(SymbolWeights.Regular))
         )
     }
@@ -137,6 +142,8 @@ fun KaguyaApp(
     var clearHistorySignal by remember { mutableLongStateOf(0L) }
 
     val showBar = current is Route.Home
+    val libraryViewModel: LibraryViewModel = kaguyaHiltViewModel()
+    val loadingProgress by libraryViewModel.loadingProgress.collectAsStateWithLifecycle()
     val isTablet = enableTabletOptimization && shouldUseTabletNavigation()
     val expandRail = shouldExpandTabletRail()
     val railState = rememberGlassNavigationRailState(initialExpanded = expandRail)
@@ -194,6 +201,29 @@ fun KaguyaApp(
     fun openReader(comicId: Long) {
         if (backStack.none { it == Route.Reader(comicId) }) {
             backStack.add(Route.Reader(comicId))
+        }
+    }
+
+    // 提升到顶层订阅一次：无论从漫画库、继续阅读还是艺术家漫画列表点击漫画，
+    // 加载进度弹窗与 READY 自动跳转阅读器都能正常工作，且避免多页面重复订阅。
+    LaunchedEffect(loadingProgress?.state) {
+        if (loadingProgress?.state == CacheState.READY) {
+            val comicId = loadingProgress!!.comicId
+            libraryViewModel.dismissLoading()
+            openReader(comicId)
+        }
+    }
+    loadingProgress?.let { lp ->
+        if (lp.state in listOf(
+                CacheState.DOWNLOADING, CacheState.EXTRACTING,
+                CacheState.DOWNLOADED, CacheState.PENDING, CacheState.FAILED
+            )
+        ) {
+            LoadingDialog(
+                progress = lp,
+                onDismiss = { libraryViewModel.dismissLoading() },
+                onCancel = { libraryViewModel.cancelLoading(lp.comicId) }
+            )
         }
     }
 
@@ -280,32 +310,6 @@ fun KaguyaApp(
                         modifier = Modifier.fillMaxSize()
                     ) {
                     entry<Route.Home> {
-                        val libraryViewModel: LibraryViewModel = kaguyaHiltViewModel()
-                        val loadingProgress by libraryViewModel.loadingProgress.collectAsStateWithLifecycle()
-
-                        // 加载完成自动打开阅读器与加载弹窗只在此处订阅一次，
-                        // 避免 LibraryScreen / RecentScreen 同时组合时重复触发导航。
-                        LaunchedEffect(loadingProgress?.state) {
-                            if (loadingProgress?.state == CacheState.READY) {
-                                val comicId = loadingProgress!!.comicId
-                                libraryViewModel.dismissLoading()
-                                openReader(comicId)
-                            }
-                        }
-                        loadingProgress?.let { lp ->
-                            if (lp.state in listOf(
-                                    CacheState.DOWNLOADING, CacheState.EXTRACTING,
-                                    CacheState.DOWNLOADED, CacheState.PENDING, CacheState.FAILED
-                                )
-                            ) {
-                                LoadingDialog(
-                                    progress = lp,
-                                    onDismiss = { libraryViewModel.dismissLoading() },
-                                    onCancel = { libraryViewModel.cancelLoading(lp.comicId) }
-                                )
-                            }
-                        }
-
                         Box(Modifier.fillMaxSize().windowInsetsPadding(railContentInsets)) {
                             HorizontalPager(
                                 state = pagerState,
@@ -319,15 +323,22 @@ fun KaguyaApp(
                                         scrollToTopSignal = scrollToTopSignal,
                                         searchVisible = librarySearchVisible,
                                         onSearchVisibleChange = { librarySearchVisible = it },
-                                        tabletAction = searchAction.takeIf { isTablet && selectedIndex == 0 }
+                                        tabletAction = searchAction.takeIf { isTablet && selectedIndex == 0 },
+                                        viewModel = libraryViewModel
                                     )
                                     1 -> RecentScreen(
                                         onOpenReader = { id -> openReader(id) },
                                         scrollToTopSignal = scrollToTopSignal,
                                         clearHistorySignal = clearHistorySignal,
-                                        tabletAction = clearHistoryAction.takeIf { isTablet && selectedIndex == 1 }
+                                        tabletAction = clearHistoryAction.takeIf { isTablet && selectedIndex == 1 },
+                                        viewModel = libraryViewModel
                                     )
-                                    2 -> SettingsScreen(
+                                    2 -> ArtistScreen(
+                                        onOpenArtist = { artist -> backStack.add(Route.ArtistComics(artist)) },
+                                        scrollToTopSignal = scrollToTopSignal,
+                                        viewModel = libraryViewModel
+                                    )
+                                    3 -> SettingsScreen(
                                         onOpenStorage = { backStack.add(Route.Storage) },
                                         onOpenAppearance = { backStack.add(Route.Appearance) },
                                         onOpenSources = { backStack.add(Route.Sources) },
@@ -336,6 +347,14 @@ fun KaguyaApp(
                                 }
                             }
                         }
+                    }
+                    entry<Route.ArtistComics> { route ->
+                        ArtistComicsScreen(
+                            artist = route.artist,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenReader = { id -> openReader(id) },
+                            viewModel = libraryViewModel
+                        )
                     }
                     entry<Route.Sources> {
                         SourcesScreen(

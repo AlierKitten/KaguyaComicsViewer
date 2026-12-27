@@ -20,6 +20,7 @@ import com.kaguya.comicsviewer.domain.model.ComicSourceType
 import com.kaguya.comicsviewer.domain.model.IndexStatus
 import com.kaguya.comicsviewer.notification.NotificationChannels
 import com.kaguya.comicsviewer.util.CacheDirectories
+import com.kaguya.comicsviewer.util.ComicFilenameParser
 import com.kaguya.comicsviewer.work.IndexKeepAliveService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -269,10 +270,13 @@ class ScanSourceUseCase @Inject constructor(
             }
 
             val prev = existingByPath[d.relativePath]
+            val parsed = ComicFilenameParser.parse(d.title)
             val comic = Comic(
                 id = prev?.id ?: 0L,
                 sourceId = source.id,
                 title = d.title,
+                artist = parsed.artist,
+                cleanTitle = parsed.cleanTitle,
                 filePath = d.relativePath,
                 sizeBytes = prev?.sizeBytes ?: 0L,
                 pageCount = prev?.pageCount ?: 0,

@@ -95,6 +95,7 @@ class SettingsViewModel @Inject constructor(
     fun setKeepScreenOn(enabled: Boolean) = viewModelScope.launch { settings.setKeepScreenOn(enabled) }
     fun setAutoMarkRead(enabled: Boolean) = viewModelScope.launch { settings.setAutoMarkRead(enabled) }
     fun setShowCovers(enabled: Boolean) = viewModelScope.launch { settings.setShowCovers(enabled) }
+    fun setShowCleanTitle(enabled: Boolean) = viewModelScope.launch { settings.setShowCleanTitle(enabled) }
     fun setIndexCoverOnScan(enabled: Boolean) = viewModelScope.launch { settings.setIndexCoverOnScan(enabled) }
     fun setHideFromRecents(enabled: Boolean) = viewModelScope.launch { settings.setHideFromRecents(enabled) }
     fun setLanguage(code: String) = viewModelScope.launch { settings.setLanguage(code) }

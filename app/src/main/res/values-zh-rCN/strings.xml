@@ -230,4 +230,12 @@
     <string name="notify_ready_title">已就绪：%1$s</string>
     <string name="notify_ready_text">点击即可开始阅读</string>
     <string name="notify_failed_title">加载失败：%1$s</string>
+    <string name="tab_artist">艺术家</string>
+    <string name="sort_artist">艺术家</string>
+    <string name="show_clean_title">显示正式漫画名</string>
+    <string name="show_clean_title_summary">隐藏文件名中的艺术家与标签</string>
+    <string name="artist_search">搜索艺术家</string>
+    <string name="artist_comics_count">%1$d 本</string>
+    <string name="empty_artist">暂无艺术家</string>
+    <string name="empty_artist_comics">该艺术家暂无漫画</string>
 </resources>

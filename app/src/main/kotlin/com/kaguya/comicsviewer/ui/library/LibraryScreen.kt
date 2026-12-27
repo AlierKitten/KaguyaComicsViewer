@@ -140,6 +140,7 @@ fun LibraryScreen(
                     var showOptions by remember { mutableStateOf(false) }
                     val labels = mapOf(
                         ComicSortField.NAME to stringResource(R.string.sort_name),
+                        ComicSortField.ARTIST to stringResource(R.string.sort_artist),
                         ComicSortField.SIZE to stringResource(R.string.sort_size),
                         ComicSortField.DATE to stringResource(R.string.sort_date)
                     )
@@ -293,7 +294,7 @@ fun LibraryScreen(
 
 }
 
-private fun handleComicClick(
+internal fun handleComicClick(
     row: ComicRow,
     onOpenReader: (Long) -> Unit,
     viewModel: LibraryViewModel
@@ -426,7 +427,7 @@ internal fun listCoverModifier(cornerRadius: Dp = CardDefaults.CornerRadius): Mo
     )
 
 @Composable
-private fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit) {
+internal fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column {
             Box(
@@ -494,7 +495,7 @@ private fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit
             }
             Column(Modifier.padding(8.dp)) {
                 Text(
-                    row.comic.title,
+                    row.displayTitle,
                     style = MiuixTheme.textStyles.body1,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -523,7 +524,7 @@ private fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit
 }
 
 @Composable
-private fun ComicListItem(
+internal fun ComicListItem(
     row: ComicRow,
     showCover: Boolean,
     coverWidth: Dp,
@@ -562,7 +563,7 @@ private fun ComicListItem(
             }
             Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(
-                    row.comic.title,
+                    row.displayTitle,
                     style = MiuixTheme.textStyles.subtitle,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis

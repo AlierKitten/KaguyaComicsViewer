@@ -1,5 +1,7 @@
 package com.kaguya.comicsviewer.domain.model
 
+import com.kaguya.comicsviewer.util.ComicFilenameParser
+
 /** 漫画数据源类型。 */
 enum class ComicSourceType {
     /** 本地文件夹（通过 SAF 取得 DocumentFile）。 */
@@ -14,6 +16,10 @@ data class Comic(
     val id: Long,
     val sourceId: Long,
     val title: String,
+    /** 从文件名解析出的艺术家，无法识别时为 [ComicFilenameParser.UNKNOWN_ARTIST]（"#"）。 */
+    val artist: String = ComicFilenameParser.UNKNOWN_ARTIST,
+    /** 去掉艺术家、开头日期/时间与尾部标签后的正式漫画名。 */
+    val cleanTitle: String = "",
     val filePath: String,
     val sizeBytes: Long,
     val pageCount: Int,

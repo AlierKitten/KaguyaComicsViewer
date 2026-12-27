@@ -230,4 +230,12 @@
     <string name="notify_ready_title">準備完了：%1$s</string>
     <string name="notify_ready_text">タップして読書開始</string>
     <string name="notify_failed_title">読み込み失敗：%1$s</string>
+    <string name="tab_artist">アーティスト</string>
+    <string name="sort_artist">アーティスト</string>
+    <string name="show_clean_title">正式な漫画名を表示</string>
+    <string name="show_clean_title_summary">ファイル名から作者やタグを隠す</string>
+    <string name="artist_search">アーティストを検索</string>
+    <string name="artist_comics_count">%1$d 作品</string>
+    <string name="empty_artist">アーティストがありません</string>
+    <string name="empty_artist_comics">このアーティストの漫画がありません</string>
 </resources>
