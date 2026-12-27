@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -53,6 +55,7 @@ import com.kaguya.comicsviewer.ui.components.SymbolIcon
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
 import com.kaguya.comicsviewer.util.NearbyDevicePermission
 import kotlinx.coroutines.launch
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Button
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -73,6 +76,7 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Edit
@@ -87,6 +91,7 @@ import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.LocalContentColor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.utils.overScrollVertical
+import top.yukonga.miuix.kmp.window.WindowBottomSheet
 import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Composable
@@ -438,7 +443,7 @@ fun AddSmbScreen(
     var shares by remember { mutableStateOf<List<String>>(emptyList()) }
     var share by remember { mutableStateOf("") }
     var currentPath by remember { mutableStateOf(listOf<String>()) }
-    var dirEntries by remember { mutableStateOf<List<SmbClient.DirEntry>>(emptyList()) }
+    var showPathSheet by remember { mutableStateOf(false) }
 
     var status by remember { mutableStateOf<StatusMessage?>(null) }
     var statusIsError by remember { mutableStateOf(false) }
@@ -447,15 +452,13 @@ fun AddSmbScreen(
 
     val portNum = port.toIntOrNull() ?: 445
 
-    fun loadDir(shareName: String, pathSegments: List<String>) {
-        scope.launch {
-            isLoading = true
-            status = null
-            val pathStr = pathSegments.joinToString("/")
-            val entries = smbClient.listDirEntries(host, portNum, user, pass, shareName, pathStr)
-            dirEntries = entries.getOrDefault(emptyList())
-            isLoading = false
-        }
+    fun invalidateConnection() {
+        connected = false
+        shares = emptyList()
+        share = ""
+        currentPath = emptyList()
+        status = null
+        showPathSheet = false
     }
 
     Scaffold(
@@ -501,25 +504,25 @@ fun AddSmbScreen(
                     label = stringResource(R.string.source_name), singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
                 TextField(
-                    value = host, onValueChange = { host = it; connected = false },
+                    value = host, onValueChange = { host = it; invalidateConnection() },
                     label = stringResource(R.string.source_host_required),
                     useLabelAsPlaceholder = true,
                     singleLine = true, modifier = Modifier.fillMaxWidth()
                 )
                 TextField(
-                    value = port, onValueChange = { port = it.filter { c -> c.isDigit() }.take(5); connected = false },
+                    value = port, onValueChange = { port = it.filter { c -> c.isDigit() }.take(5); invalidateConnection() },
                     label = stringResource(R.string.source_port),
                     singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
                 TextField(
-                    value = user, onValueChange = { user = it; connected = false },
+                    value = user, onValueChange = { user = it; invalidateConnection() },
                     label = stringResource(R.string.source_username_required), singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text),
                     modifier = Modifier.fillMaxWidth()
                 )
                 TextField(
-                    value = pass, onValueChange = { pass = it; connected = false },
+                    value = pass, onValueChange = { pass = it; invalidateConnection() },
                     label = stringResource(R.string.source_password),
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
@@ -538,7 +541,7 @@ fun AddSmbScreen(
                             shares = emptyList()
                             share = ""
                             currentPath = emptyList()
-                            dirEntries = emptyList()
+                            showPathSheet = false
 
                             val result = smbClient.testConnection(host, portNum, user, pass)
                             if (result.isSuccess) {
@@ -550,6 +553,7 @@ fun AddSmbScreen(
                                 if (shares.isEmpty()) {
                                     status = StatusMessage(R.string.connection_no_shares, emptyArray())
                                 }
+                                showPathSheet = true
                             } else {
                                 statusIsError = true
                                 status = StatusMessage(
@@ -581,62 +585,217 @@ fun AddSmbScreen(
 
                 if (connected) {
                     HorizontalDivider()
+                    val selectedPath = buildString {
+                        append(share)
+                        currentPath.forEach { append('/').append(it) }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showPathSheet = true }
+                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        SymbolIcon(
+                            MiuixIcons.Symbol.Folder, null,
+                            modifier = Modifier.size(18.dp),
+                            tint = MiuixTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            if (share.isNotBlank()) selectedPath else stringResource(R.string.select_share),
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            color = if (share.isNotBlank()) MiuixTheme.colorScheme.onBackground
+                            else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.browse), color = MiuixTheme.colorScheme.primary)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            DialogActionRow(
+                DialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = onBack
+                ),
+                DialogAction(
+                    text = stringResource(R.string.save),
+                    role = GlassDialogButtonRole.Primary,
+                    enabled = connected && share.isNotBlank(),
+                    onClick = {
+                        val fullHost = if (port.isNotBlank() && port != "445") "$host:$port" else host
+                        val pathStr = currentPath.joinToString("/").ifBlank { null }
+                        viewModel.addSmbSource(
+                            name.ifBlank { "$host/$share" },
+                            fullHost, share, pathStr,
+                            user.ifBlank { null }, pass.ifBlank { null }, null
+                        )
+                        onBack()
+                    }
+                ),
+                modifier = Modifier.padding(
+                    start = 16.dp, end = 16.dp,
+                    bottom = padding.calculateBottomPadding() + 8.dp
+                )
+            )
+        }
+    }
 
+    if (showPathSheet) {
+        SmbPathPickerSheet(
+            host = host,
+            port = portNum,
+            user = user,
+            pass = pass,
+            shares = shares,
+            initialShare = share,
+            initialPath = currentPath,
+            smbClient = smbClient,
+            onDismiss = { showPathSheet = false },
+            onConfirm = { selectedShare, selectedPath ->
+                share = selectedShare
+                currentPath = selectedPath
+                showPathSheet = false
+            }
+        )
+    }
+}
+
+@Composable
+private fun SmbPathPickerSheet(
+    host: String,
+    port: Int,
+    user: String,
+    pass: String,
+    shares: List<String>,
+    initialShare: String,
+    initialPath: List<String>,
+    smbClient: SmbClient,
+    onDismiss: () -> Unit,
+    onConfirm: (String, List<String>) -> Unit
+) {
+    var share by remember { mutableStateOf(initialShare) }
+    var currentPath by remember { mutableStateOf(initialPath) }
+    var dirEntries by remember { mutableStateOf<List<SmbClient.DirEntry>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    fun loadDir(shareName: String, pathSegments: List<String>) {
+        scope.launch {
+            isLoading = true
+            loadError = null
+            val pathStr = pathSegments.joinToString("/")
+            val result = smbClient.listDirEntries(host, port, user, pass, shareName, pathStr)
+            dirEntries = result.getOrDefault(emptyList())
+            result.exceptionOrNull()?.message?.let { loadError = it }
+            isLoading = false
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (initialShare.isNotBlank()) loadDir(initialShare, initialPath)
+    }
+
+    WindowBottomSheet(
+        show = true,
+        title = stringResource(R.string.select_path),
+        startAction = {
+            IconButton(onClick = onDismiss) {
+                SymbolIcon(MiuixIcons.Symbol.Close1, null)
+            }
+        },
+        endAction = {
+            IconButton(
+                onClick = { onConfirm(share, currentPath) },
+                enabled = share.isNotBlank() && !isLoading
+            ) {
+                SymbolIcon(MiuixIcons.Symbol.Ok, null)
+            }
+        },
+        onDismissRequest = onDismiss
+    ) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.navigationBarsPadding()
+        ) {
+            SmallTitle(
+                text = stringResource(R.string.select_share),
+                insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+            )
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     if (shares.isNotEmpty()) {
-                        Text(stringResource(R.string.select_share), style = MiuixTheme.textStyles.footnote1)
-                        LazyColumn(modifier = Modifier.heightIn(max = 150.dp)) {
-                            items(shares) { shareName ->
+                        LazyColumn(modifier = Modifier.heightIn(max = 180.dp)) {
+                            items(shares, key = { it }) { shareName ->
                                 val selected = share == shareName
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clickable {
-                                            share = shareName
-                                            currentPath = emptyList()
-                                            loadDir(shareName, emptyList())
+                                BasicComponent(
+                                    title = shareName,
+                                    startAction = {
+                                        SymbolIcon(
+                                            MiuixIcons.Symbol.Folder, null,
+                                            modifier = Modifier.size(20.dp),
+                                            tint = if (selected) MiuixTheme.colorScheme.primary
+                                            else MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                        )
+                                    },
+                                    endActions = {
+                                        if (selected) {
+                                            SymbolIcon(MiuixIcons.Symbol.Ok, null, tint = MiuixTheme.colorScheme.primary)
                                         }
-                                        .padding(vertical = 8.dp, horizontal = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    SymbolIcon(
-                                        MiuixIcons.Symbol.Folder, null,
-                                        modifier = Modifier.size(18.dp),
-                                        tint = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        shareName,
-                                        modifier = Modifier.weight(1f),
-                                        color = if (selected) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onBackground
-                                    )
-                                    if (selected) SymbolIcon(MiuixIcons.Symbol.Ok, null, tint = MiuixTheme.colorScheme.primary)
-                                }
+                                    },
+                                    onClick = {
+                                        share = shareName
+                                        currentPath = emptyList()
+                                        loadDir(shareName, emptyList())
+                                    }
+                                )
                             }
                         }
+                    } else {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                stringResource(R.string.connection_no_shares),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            )
+                            TextField(
+                                value = share, onValueChange = { share = it },
+                                label = stringResource(R.string.source_share_required), singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    currentPath = emptyList()
+                                    loadDir(share, emptyList())
+                                },
+                                enabled = share.isNotBlank() && !isLoading,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(stringResource(R.string.browse)) }
+                        }
                     }
+                }
+            }
 
-                    if (shares.isEmpty()) {
-                        TextField(
-                            value = share, onValueChange = { share = it },
-                            label = stringResource(R.string.source_share_required), singleLine = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Button(
-                            onClick = {
-                                currentPath = emptyList()
-                                loadDir(share, emptyList())
-                            },
-                            enabled = share.isNotBlank() && !isLoading,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text(stringResource(R.string.browse)) }
-                    }
-
-                    if (share.isNotBlank() && (dirEntries.isNotEmpty() || currentPath.isNotEmpty() || isLoading)) {
-                        HorizontalDivider()
-
+            if (share.isNotBlank()) {
+                SmallTitle(
+                    text = stringResource(R.string.browse),
+                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+                )
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState())
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
                         ) {
                             Text(
                                 share,
@@ -670,89 +829,58 @@ fun AddSmbScreen(
                             }
                         }
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { }
-                                .padding(vertical = 6.dp, horizontal = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            SymbolIcon(MiuixIcons.Symbol.Ok, null, tint = MiuixTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                stringResource(R.string.use_current_dir),
-                                color = MiuixTheme.colorScheme.primary
-                            )
-                        }
+                        HorizontalDivider()
 
                         if (isLoading) {
-                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                            ) {
                                 InfiniteProgressIndicator(modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(8.dp))
                                 Text(stringResource(R.string.loading), style = MiuixTheme.textStyles.footnote1)
                             }
+                        } else if (loadError != null) {
+                            Text(
+                                stringResource(R.string.connection_failed, loadError.orEmpty()),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.error,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                            )
                         } else if (dirEntries.isNotEmpty()) {
-                            LazyColumn(modifier = Modifier.heightIn(max = 150.dp)) {
-                                items(dirEntries) { entry ->
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clickable {
-                                                if (entry.isDirectory) {
-                                                    currentPath = currentPath + entry.name
-                                                    loadDir(share, currentPath)
-                                                }
-                                            }
-                                            .padding(vertical = 8.dp, horizontal = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        SymbolIcon(
-                                            if (entry.isDirectory) MiuixIcons.Symbol.Folder else MiuixIcons.Symbol.File,
-                                            null,
-                                            modifier = Modifier.size(18.dp),
-                                            tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                        )
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(entry.name, modifier = Modifier.weight(1f))
-                                    }
+                            LazyColumn(modifier = Modifier.heightIn(max = 240.dp)) {
+                                items(dirEntries, key = { it.name }) { entry ->
+                                    BasicComponent(
+                                        title = entry.name,
+                                        startAction = {
+                                            SymbolIcon(
+                                                if (entry.isDirectory) MiuixIcons.Symbol.Folder else MiuixIcons.Symbol.File,
+                                                null,
+                                                modifier = Modifier.size(20.dp),
+                                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                            )
+                                        },
+                                        enabled = entry.isDirectory,
+                                        onClick = {
+                                            currentPath = currentPath + entry.name
+                                            loadDir(share, currentPath)
+                                        }
+                                    )
                                 }
                             }
                         } else {
                             Text(
                                 stringResource(R.string.dir_empty),
                                 style = MiuixTheme.textStyles.footnote1,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                             )
                         }
                     }
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            DialogActionRow(
-                DialogAction(
-                    text = stringResource(R.string.cancel),
-                    onClick = onBack
-                ),
-                DialogAction(
-                    text = stringResource(R.string.save),
-                    role = GlassDialogButtonRole.Primary,
-                    enabled = connected && share.isNotBlank(),
-                    onClick = {
-                        val fullHost = if (port.isNotBlank() && port != "445") "$host:$port" else host
-                        val pathStr = currentPath.joinToString("/").ifBlank { null }
-                        viewModel.addSmbSource(
-                            name.ifBlank { "$host/$share" },
-                            fullHost, share, pathStr,
-                            user.ifBlank { null }, pass.ifBlank { null }, null
-                        )
-                        onBack()
-                    }
-                ),
-                modifier = Modifier.padding(
-                    start = 16.dp, end = 16.dp,
-                    bottom = padding.calculateBottomPadding() + 8.dp
-                )
-            )
+
+            Spacer(Modifier.height(8.dp))
         }
     }
 }

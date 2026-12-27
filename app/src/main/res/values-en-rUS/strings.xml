@@ -134,6 +134,7 @@
     <string name="connection_no_shares">Connected, but no shares were found — please type the share name yourself.</string>
     <string name="browse">Browse</string>
     <string name="select_share">Select a share</string>
+    <string name="select_path">Choose a folder</string>
     <string name="dir_empty">(This folder is empty)</string>
     <string name="password_optional">Leave blank if there\'s no password</string>
     <string name="local_source_sub">Local</string>

@@ -134,6 +134,7 @@
     <string name="connection_no_shares">接続はできましたが、共有が見つかりませんでした。共有名を手動で入力してください。</string>
     <string name="browse">参照</string>
     <string name="select_share">共有を選択</string>
+    <string name="select_path">パスを選択</string>
     <string name="dir_empty">（このフォルダは空です）</string>
     <string name="password_optional">パスワードがない場合は空のまま</string>
     <string name="local_source_sub">ローカル</string>
