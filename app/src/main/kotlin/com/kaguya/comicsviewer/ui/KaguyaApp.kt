@@ -84,7 +84,7 @@ private data class TabItem(
 )
 
 @Composable
-fun KaguyaApp() {
+fun KaguyaApp(initialPage: Int = 0) {
     val backStack = rememberNavBackStack<Route>(Route.Home)
     val current = backStack.lastOrNull() ?: Route.Home
     val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.background)
@@ -97,7 +97,10 @@ fun KaguyaApp() {
             TabItem(R.string.tab_settings, MiuixIcons.Symbol.Settings.toImageVector(SymbolWeights.Regular))
         )
     }
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
+    val pagerState = rememberPagerState(
+        initialPage = initialPage.coerceIn(0, tabs.lastIndex),
+        pageCount = { tabs.size }
+    )
     val selectedIndex by remember { derivedStateOf { pagerState.currentPage } }
 
     // 点击已选中的 Tab 时自增，用于通知对应页面滚动到顶部

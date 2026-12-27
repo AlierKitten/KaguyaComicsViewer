@@ -165,6 +165,7 @@
     <string name="clear_covers_confirm">将删除所有漫画的封面缩略图，刷新文件源后会重新生成。确定继续？</string>
     <string name="section_personalization">个性化</string>
     <string name="appearance_title">外观</string>
+    <string name="default_launch_page">默认启动页</string>
     <string name="theme_mode_light">浅色模式</string>
     <string name="theme_mode_dark">深色模式</string>
     <string name="follow_system">跟随系统</string>

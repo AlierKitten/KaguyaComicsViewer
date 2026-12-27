@@ -1,6 +1,7 @@
 package com.kaguya.comicsviewer.data.prefs
 
 import com.kaguya.comicsviewer.domain.model.ComicSortField
+import com.kaguya.comicsviewer.domain.model.DefaultLaunchPage
 import com.kaguya.comicsviewer.domain.model.ReadingMode
 import com.kaguya.comicsviewer.domain.model.ThemeMode
 import com.kaguya.comicsviewer.util.LocaleHelper
@@ -43,7 +44,8 @@ data class AppSettings(
     val hideFromRecents: Boolean = false,
     val language: String = LocaleHelper.DEFAULT,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
-    val coverSizeLevel: Int = CoverSize.DEFAULT_LEVEL
+    val coverSizeLevel: Int = CoverSize.DEFAULT_LEVEL,
+    val defaultLaunchPage: DefaultLaunchPage = DefaultLaunchPage.LIBRARY
 )
 
 @Singleton
@@ -63,6 +65,7 @@ class SettingsRepository @Inject constructor() {
     private val keyLanguage = "language"
     private val keyThemeMode = "theme_mode"
     private val keyCoverSizeLevel = "cover_size_level"
+    private val keyDefaultLaunchPage = "default_launch_page"
 
     private fun readSettings(): AppSettings = AppSettings(
         readingMode = kv.decodeString(keyReadingMode)?.let { runCatching { ReadingMode.valueOf(it) }.getOrNull() }
@@ -79,7 +82,10 @@ class SettingsRepository @Inject constructor() {
         language = kv.decodeString(keyLanguage) ?: LocaleHelper.DEFAULT,
         themeMode = ThemeMode.fromOrdinal(kv.decodeInt(keyThemeMode, ThemeMode.SYSTEM.ordinal)),
         coverSizeLevel = kv.decodeInt(keyCoverSizeLevel, CoverSize.DEFAULT_LEVEL)
-            .coerceIn(CoverSize.MIN_LEVEL, CoverSize.MAX_LEVEL)
+            .coerceIn(CoverSize.MIN_LEVEL, CoverSize.MAX_LEVEL),
+        defaultLaunchPage = kv.decodeString(keyDefaultLaunchPage)
+            ?.let { runCatching { DefaultLaunchPage.valueOf(it) }.getOrNull() }
+            ?: DefaultLaunchPage.LIBRARY
     )
 
     private val _settings = MutableStateFlow(readSettings())
@@ -147,6 +153,11 @@ class SettingsRepository @Inject constructor() {
 
     fun setCoverSizeLevel(level: Int) {
         kv.encode(keyCoverSizeLevel, level.coerceIn(CoverSize.MIN_LEVEL, CoverSize.MAX_LEVEL))
+        emit()
+    }
+
+    fun setDefaultLaunchPage(page: DefaultLaunchPage) {
+        kv.encode(keyDefaultLaunchPage, page.name)
         emit()
     }
 

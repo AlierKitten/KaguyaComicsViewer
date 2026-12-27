@@ -8,6 +8,7 @@ import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.data.prefs.AppSettings
 import com.kaguya.comicsviewer.data.prefs.SettingsRepository
 import com.kaguya.comicsviewer.data.repository.ComicRepository
+import com.kaguya.comicsviewer.domain.model.DefaultLaunchPage
 import com.kaguya.comicsviewer.domain.model.ReadingMode
 import com.kaguya.comicsviewer.util.AppVersion
 import com.kaguya.comicsviewer.util.CacheDirectories
@@ -100,6 +101,8 @@ class SettingsViewModel @Inject constructor(
     fun setThemeMode(mode: com.kaguya.comicsviewer.domain.model.ThemeMode) =
         viewModelScope.launch { settings.setThemeMode(mode) }
     fun setCoverSizeLevel(level: Int) = viewModelScope.launch { settings.setCoverSizeLevel(level) }
+    fun setDefaultLaunchPage(page: DefaultLaunchPage) =
+        viewModelScope.launch { settings.setDefaultLaunchPage(page) }
 
     /** 检查 GitHub tags 是否有高于当前版本号的发布。 */
     fun checkUpdate() {

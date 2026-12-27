@@ -26,6 +26,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kaguya.comicsviewer.R
+import com.kaguya.comicsviewer.domain.model.DefaultLaunchPage
 import com.kaguya.comicsviewer.domain.model.ReadingMode
 import com.kaguya.comicsviewer.ui.components.DialogAction
 import com.kaguya.comicsviewer.ui.components.DialogActionRow
@@ -147,6 +148,17 @@ fun SettingsScreen(
                     ArrowPreference(
                         title = stringResource(R.string.appearance_title),
                         onClick = onOpenAppearance
+                    )
+                    val launchPages = listOf(
+                        DefaultLaunchPage.LIBRARY to stringResource(R.string.tab_library),
+                        DefaultLaunchPage.RECENT to stringResource(R.string.tab_recent)
+                    )
+                    OverlayDropdownPreference(
+                        title = stringResource(R.string.default_launch_page),
+                        items = launchPages.map { it.second },
+                        selectedIndex = launchPages.indexOfFirst { it.first == state.settings.defaultLaunchPage }
+                            .coerceAtLeast(0),
+                        onSelectedIndexChange = { viewModel.setDefaultLaunchPage(launchPages[it].first) }
                     )
                     OverlayDropdownPreference(
                         title = stringResource(R.string.section_language),

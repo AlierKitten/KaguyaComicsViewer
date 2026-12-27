@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -67,6 +68,9 @@ class MainActivity : ComponentActivity() {
                 initialValue = AppSettings(ReadingMode.PAGED, true, false)
             )
 
+            // 默认启动页只在 Activity 创建时读取一次，切换设置后于下次启动生效
+            val initialTab = remember { settingsRepository.settings.value.defaultLaunchPage.tabIndex }
+
             // 根据设置隐藏/显示系统最近任务中的预览图：
             // FLAG_SECURE 禁止截图/录屏；API33+ setRecentsScreenshotEnabled(false) 才是真正隐藏最近任务缩略图（应用仍保留在最近任务中）
             DisposableEffect(settings.hideFromRecents) {
@@ -76,7 +80,7 @@ class MainActivity : ComponentActivity() {
 
             KaguyaTheme(themeMode = settings.themeMode) {
                 CompositionLocalProvider(LocalSpacing provides Spacing()) {
-                    KaguyaApp()
+                    KaguyaApp(initialPage = initialTab)
                 }
             }
         }
