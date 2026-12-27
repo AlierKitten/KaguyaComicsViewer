@@ -166,6 +166,7 @@
     <string name="theme_mode_light">ライトモード</string>
     <string name="theme_mode_dark">ダークモード</string>
     <string name="follow_system">システムに合わせる</string>
+    <string name="cover_size">表紙のサイズ</string>
     <string name="section_theme">テーマ</string>
     <string name="follow_system_theme">システムのテーマに合わせる</string>
     <string name="follow_system_theme_summary">システムのライト/ダーク設定を使う</string>

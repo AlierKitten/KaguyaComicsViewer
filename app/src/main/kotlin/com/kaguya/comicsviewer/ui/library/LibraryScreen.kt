@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -32,17 +33,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.kaguya.comicsviewer.R
+import com.kaguya.comicsviewer.data.prefs.CoverSize
 import com.kaguya.comicsviewer.domain.model.CacheState
 import com.kaguya.comicsviewer.domain.model.ComicSortField
 import com.kaguya.comicsviewer.ui.components.DialogAction
@@ -53,6 +57,7 @@ import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
 import com.kaguya.comicsviewer.util.FormatUtils
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 import top.yukonga.miuix.kmp.basic.DropdownDefaults
 import top.yukonga.miuix.kmp.basic.DropdownEntry
@@ -76,6 +81,9 @@ import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.popup.OverlayDropdownPopup
+import top.yukonga.miuix.kmp.squircle.squircleBackground
+import top.yukonga.miuix.kmp.squircle.squircleBorder
+import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.window.WindowDialog
 import java.io.File
@@ -201,12 +209,14 @@ fun LibraryScreen(
         ) {
             val topContentPadding = padding.calculateTopPadding() +
                 (if (searchVisible) 72.dp else 0.dp) + 16.dp
+            val coverMinWidth = CoverSize.gridMinWidthDp(state.coverSizeLevel).dp
+            val listCoverWidth = CoverSize.listCoverWidthDp(state.coverSizeLevel).dp
             if (state.comics.isEmpty() && state.recent.isEmpty()) {
                 EmptyLibrary()
             } else if (state.displayMode == LibraryDisplayMode.GRID) {
                 LazyVerticalGrid(
                     state = gridState,
-                    columns = GridCells.Adaptive(120.dp),
+                    columns = GridCells.Adaptive(coverMinWidth),
                     contentPadding = PaddingValues(
                         start = 16.dp, top = topContentPadding,
                         end = 16.dp, bottom = 16.dp + FloatingNavigationBarSpace
@@ -236,9 +246,12 @@ fun LibraryScreen(
                         .verticalScrollBar(listState, topAppBarScrollBehavior = scrollBehavior)
                 ) {
                     items(state.comics, key = { it.comic.id }) { row ->
-                        ComicListItem(row, showCover = state.showCovers, onClick = {
-                            handleComicClick(row, onOpenReader, viewModel)
-                        })
+                        ComicListItem(
+                            row,
+                            showCover = state.showCovers,
+                            coverWidth = listCoverWidth,
+                            onClick = { handleComicClick(row, onOpenReader, viewModel) }
+                        )
                     }
                 }
             }
@@ -407,6 +420,27 @@ private fun EmptyLibrary() {
 }
 
 @Composable
+private fun gridCoverModifier(): Modifier = Modifier
+    .squircleClip(
+        topStart = CardDefaults.CornerRadius,
+        topEnd = CardDefaults.CornerRadius,
+        bottomEnd = 0.dp,
+        bottomStart = 0.dp
+    )
+    .background(MiuixTheme.colorScheme.background)
+
+@Composable
+private fun listCoverModifier(): Modifier = Modifier
+    .shadow(elevation = 3.dp, shape = RoundedCornerShape(CardDefaults.CornerRadius))
+    .squircleClip(CardDefaults.CornerRadius)
+    .squircleBackground(MiuixTheme.colorScheme.background, CardDefaults.CornerRadius)
+    .squircleBorder(
+        width = 1.dp,
+        color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.18f),
+        cornerRadius = CardDefaults.CornerRadius
+    )
+
+@Composable
 private fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column {
@@ -414,7 +448,7 @@ private fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(0.72f)
-                    .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                    .then(gridCoverModifier())
             ) {
                 SubcomposeAsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
@@ -504,7 +538,12 @@ private fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit
 }
 
 @Composable
-private fun ComicListItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit) {
+private fun ComicListItem(
+    row: ComicRow,
+    showCover: Boolean,
+    coverWidth: Dp,
+    onClick: () -> Unit
+) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -512,8 +551,9 @@ private fun ComicListItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 60.dp, height = 80.dp)
-                    .clip(RoundedCornerShape(4.dp))
+                    .width(coverWidth)
+                    .aspectRatio(CoverSize.COVER_ASPECT_RATIO)
+                    .then(listCoverModifier())
             ) {
                 SubcomposeAsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)

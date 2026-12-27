@@ -9,9 +9,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectableGroup
@@ -39,6 +39,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kaguya.comicsviewer.R
+import kotlin.math.roundToInt
+import com.kaguya.comicsviewer.data.prefs.CoverSize
 import com.kaguya.comicsviewer.domain.model.ThemeMode
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
 import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
@@ -54,6 +56,7 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Back
+import top.yukonga.miuix.kmp.preference.SliderPreference
 import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.squircle.squircleClip
 import top.yukonga.miuix.kmp.theme.LocalContentColor
@@ -157,6 +160,22 @@ fun AppearanceScreen(
                     )
                 }
             }
+
+            item {
+                AppearanceCard {
+                    val level = state.settings.coverSizeLevel
+                    SliderPreference(
+                        title = stringResource(R.string.cover_size),
+                        value = level.toFloat(),
+                        onValueChange = { viewModel.setCoverSizeLevel(it.roundToInt()) },
+                        valueRange = CoverSize.MIN_LEVEL.toFloat()..CoverSize.MAX_LEVEL.toFloat(),
+                        steps = CoverSize.LEVEL_COUNT - 2,
+                        showKeyPoints = true,
+                        keyPoints = (CoverSize.MIN_LEVEL..CoverSize.MAX_LEVEL).map { it.toFloat() },
+                        valueText = "${level - CoverSize.MIN_LEVEL + 1}/${CoverSize.LEVEL_COUNT}"
+                    )
+                }
+            }
             }
         }
     }
@@ -191,7 +210,7 @@ private fun ThemeModePreviewCard(
                 .background(MiuixTheme.colorScheme.surfaceContainer)
                 .padding(6.dp)
         ) {
-            ThemeModeIllustration(dark = dark, modifier = Modifier.fillMaxWidth().aspectRatio(1f))
+            ThemeModeIllustration(dark = dark, modifier = Modifier.fillMaxWidth().height(160.dp))
         }
         Text(
             text = label,

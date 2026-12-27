@@ -99,6 +99,7 @@ class SettingsViewModel @Inject constructor(
     fun setLanguage(code: String) = viewModelScope.launch { settings.setLanguage(code) }
     fun setThemeMode(mode: com.kaguya.comicsviewer.domain.model.ThemeMode) =
         viewModelScope.launch { settings.setThemeMode(mode) }
+    fun setCoverSizeLevel(level: Int) = viewModelScope.launch { settings.setCoverSizeLevel(level) }
 
     /** 检查 GitHub tags 是否有高于当前版本号的发布。 */
     fun checkUpdate() {

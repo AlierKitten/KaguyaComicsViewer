@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.kaguya.comicsviewer.R
+import com.kaguya.comicsviewer.data.prefs.CoverSize
 import com.kaguya.comicsviewer.data.prefs.SettingsRepository
 import com.kaguya.comicsviewer.data.repository.ComicRepository
 import com.kaguya.comicsviewer.domain.model.CacheState
@@ -47,7 +48,8 @@ data class LibraryUiState(
     val displayMode: LibraryDisplayMode = LibraryDisplayMode.GRID,
     val showCovers: Boolean = true,
     val sortField: ComicSortField = ComicSortField.NAME,
-    val sortAscending: Boolean = true
+    val sortAscending: Boolean = true,
+    val coverSizeLevel: Int = CoverSize.DEFAULT_LEVEL
 )
 
 private data class DisplaySortPrefs(
@@ -56,7 +58,8 @@ private data class DisplaySortPrefs(
     val sortField: ComicSortField,
     val sortAscending: Boolean,
     val enabledReady: Boolean,
-    val enabledIds: Set<Long>
+    val enabledIds: Set<Long>,
+    val coverSizeLevel: Int = CoverSize.DEFAULT_LEVEL
 )
 
 data class ComicRow(
@@ -96,6 +99,7 @@ class LibraryViewModel @Inject constructor(
     private val showCovers = MutableStateFlow(true)
     private val sortField = MutableStateFlow(ComicSortField.NAME)
     private val sortAscending = MutableStateFlow(true)
+    private val coverSizeLevel = MutableStateFlow(CoverSize.DEFAULT_LEVEL)
 
     init {
         // 监听设置变化
@@ -105,6 +109,7 @@ class LibraryViewModel @Inject constructor(
                 showCovers.value = s.showCovers
                 sortField.value = s.sortField
                 sortAscending.value = s.sortAscending
+                coverSizeLevel.value = s.coverSizeLevel
             }
         }
     }
@@ -190,6 +195,8 @@ class LibraryViewModel @Inject constructor(
         enabledSourceIds
     ) { dm, scv, sf, asc, (ready, ids) ->
         DisplaySortPrefs(dm, scv, sf, asc, ready, ids)
+    }.combine(coverSizeLevel) { prefs, level ->
+        prefs.copy(coverSizeLevel = level)
     }
 
     fun sortComics(
@@ -234,7 +241,8 @@ class LibraryViewModel @Inject constructor(
             displayMode = prefs.displayMode,
             showCovers = prefs.showCovers,
             sortField = prefs.sortField,
-            sortAscending = prefs.sortAscending
+            sortAscending = prefs.sortAscending,
+            coverSizeLevel = prefs.coverSizeLevel
         ).also {
             Log.d(
                 "LibraryVM",
