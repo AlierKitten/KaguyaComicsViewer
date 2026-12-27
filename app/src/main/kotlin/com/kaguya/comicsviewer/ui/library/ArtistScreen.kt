@@ -31,18 +31,19 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kaguya.comicsviewer.R
+import com.kaguya.comicsviewer.ui.components.CollapsibleSearchBar
 import com.kaguya.comicsviewer.ui.components.LocalTabletCenterObstructionStart
 import com.kaguya.comicsviewer.ui.components.LocalTabletTitleAlpha
 import com.kaguya.comicsviewer.ui.components.SymbolIcon
 import com.kaguya.comicsviewer.ui.components.bottomNavigationSpace
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
+import com.kaguya.comicsviewer.ui.components.rememberCollapsibleSearchState
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.basic.verticalScrollBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
@@ -65,6 +66,7 @@ fun ArtistScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val scrollBehavior = MiuixScrollBehavior()
+    val searchState = rememberCollapsibleSearchState(scrollBehavior)
     val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
     var search by remember { mutableStateOf("") }
 
@@ -85,104 +87,100 @@ fun ArtistScreen(
         topBar = {
             GlassTopAppBar(
                 title = stringResource(R.string.tab_artist),
+                isContentScrolled = searchState.isContentScrolled.value,
                 progressiveBlur = true,
                 backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
                 titleAlpha = LocalTabletTitleAlpha.current,
-                centerObstructionStart = LocalTabletCenterObstructionStart.current
+                centerObstructionStart = LocalTabletCenterObstructionStart.current,
+                bottomContent = {
+                    CollapsibleSearchBar(
+                        value = search,
+                        onValueChange = { search = it },
+                        label = stringResource(R.string.artist_search),
+                        collapseProgress = searchState::collapseProgress,
+                        trailingIcon = {
+                            if (search.isNotEmpty()) {
+                                IconButton(onClick = { search = "" }) {
+                                    SymbolIcon(MiuixIcons.Symbol.Clear, stringResource(R.string.clear))
+                                }
+                            }
+                        }
+                    )
+                }
             )
         }
     ) { padding ->
         Box(
             Modifier
                 .fillMaxSize()
+                .nestedScroll(searchState.nestedScrollConnection)
                 .layerBackdrop(backdrop)
                 .background(MiuixTheme.colorScheme.surface)
         ) {
-            Column(Modifier.fillMaxSize()) {
-                TextField(
-                    value = search,
-                    onValueChange = { search = it },
+            if (groups.isEmpty()) {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            start = 16.dp, end = 16.dp,
-                            top = padding.calculateTopPadding() + 8.dp, bottom = 8.dp
-                        ),
-                    label = stringResource(R.string.artist_search),
-                    useLabelAsPlaceholder = true,
-                    singleLine = true,
-                    trailingIcon = {
-                        if (search.isNotEmpty()) {
-                            IconButton(onClick = { search = "" }) {
-                                SymbolIcon(MiuixIcons.Symbol.Clear, stringResource(R.string.clear))
-                            }
-                        }
+                        .fillMaxSize()
+                        .padding(top = padding.calculateTopPadding()),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        SymbolIcon(
+                            MiuixIcons.Symbol.Profile,
+                            null,
+                            modifier = Modifier.size(64.dp),
+                            tint = MiuixTheme.colorScheme.primary
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            stringResource(R.string.empty_artist),
+                            style = MiuixTheme.textStyles.title2
+                        )
                     }
-                )
-                if (groups.isEmpty()) {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            SymbolIcon(
-                                MiuixIcons.Symbol.Profile,
-                                null,
-                                modifier = Modifier.size(64.dp),
-                                tint = MiuixTheme.colorScheme.primary
-                            )
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                stringResource(R.string.empty_artist),
-                                style = MiuixTheme.textStyles.title2
-                            )
-                        }
-                    }
-                } else {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .nestedScroll(scrollBehavior.nestedScrollConnection)
-                            .verticalScrollBar(listState, topAppBarScrollBehavior = scrollBehavior),
-                        contentPadding = PaddingValues(
-                            start = 16.dp, top = 8.dp,
-                            end = 16.dp, bottom = 16.dp + bottomNavigationSpace()
-                        ),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        items(groups, key = { it.artist }) { group ->
-                            Card(
-                                onClick = { onOpenArtist(group.artist) },
-                                modifier = Modifier.fillMaxWidth()
+                }
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScrollBar(listState, topAppBarScrollBehavior = scrollBehavior),
+                    contentPadding = PaddingValues(
+                        start = 16.dp, top = padding.calculateTopPadding() + 16.dp,
+                        end = 16.dp, bottom = 16.dp + bottomNavigationSpace()
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    items(groups, key = { it.artist }) { group ->
+                        Card(
+                            onClick = { onOpenArtist(group.artist) },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        group.artist,
-                                        style = MiuixTheme.textStyles.subtitle,
-                                        modifier = Modifier.weight(1f),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    Text(
-                                        stringResource(R.string.artist_comics_count, group.comics.size),
-                                        style = MiuixTheme.textStyles.footnote1,
-                                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                    )
-                                    Spacer(Modifier.width(8.dp))
-                                    SymbolIcon(
-                                        MiuixIcons.Symbol.ChevronForward,
-                                        null,
-                                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                    )
-                                }
+                                Text(
+                                    group.artist,
+                                    style = MiuixTheme.textStyles.subtitle,
+                                    modifier = Modifier.weight(1f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    stringResource(R.string.artist_comics_count, group.comics.size),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                SymbolIcon(
+                                    MiuixIcons.Symbol.ChevronForward,
+                                    null,
+                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                                )
                             }
                         }
                     }

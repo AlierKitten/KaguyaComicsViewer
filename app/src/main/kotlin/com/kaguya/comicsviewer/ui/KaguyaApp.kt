@@ -75,11 +75,9 @@ import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
 import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
-import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Profile
 import top.yukonga.miuix.kmp.icon.symbol.Recent
-import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.nav.core.NavDisplay
@@ -134,8 +132,6 @@ fun KaguyaApp(
 
     // 点击已选中的 Tab 时自增，用于通知对应页面滚动到顶部
     var scrollToTopSignal by remember { mutableLongStateOf(0L) }
-    // 漫画库搜索栏展开状态（仅漫画库 tab 显示）
-    var librarySearchVisible by remember { mutableStateOf(false) }
     // 清除阅读记录确认弹窗
     var showClearHistoryDialog by remember { mutableStateOf(false) }
     // 自增通知继续阅读页执行清除
@@ -191,7 +187,6 @@ fun KaguyaApp(
         if (index == selectedIndex) {
             scrollToTopSignal++
         } else {
-            librarySearchVisible = false
             coroutineScope.launch {
                 pagerState.animateScrollToPage(index)
             }
@@ -258,23 +253,6 @@ fun KaguyaApp(
         )
     }
 
-    val searchAction: @Composable () -> Unit = {
-        GlassIconButton(
-            onClick = { librarySearchVisible = !librarySearchVisible },
-            backdrop = backdrop,
-            size = if (isTablet) GlassTopAppBarDefaults.ButtonSize else GlassNavigationBarDefaults.Height,
-            shadow = if (isTablet) GlassShadows.Regular else GlassShadows.Float,
-        ) {
-            Icon(
-                painter = rememberSymbolPainter(
-                    if (librarySearchVisible) MiuixIcons.Symbol.Close1 else MiuixIcons.Symbol.Search
-                ),
-                contentDescription = stringResource(R.string.search_comics),
-                modifier = Modifier.size(28.dp),
-                tint = MiuixTheme.colorScheme.onSurface
-            )
-        }
-    }
     val clearHistoryAction: @Composable () -> Unit = {
         GlassIconButton(
             onClick = { showClearHistoryDialog = true },
@@ -321,9 +299,6 @@ fun KaguyaApp(
                                     0 -> LibraryScreen(
                                         onOpenReader = { id -> openReader(id) },
                                         scrollToTopSignal = scrollToTopSignal,
-                                        searchVisible = librarySearchVisible,
-                                        onSearchVisibleChange = { librarySearchVisible = it },
-                                        tabletAction = searchAction.takeIf { isTablet && selectedIndex == 0 },
                                         viewModel = libraryViewModel
                                     )
                                     1 -> RecentScreen(
@@ -405,11 +380,7 @@ fun KaguyaApp(
                             .align(Alignment.BottomCenter)
                             .fillMaxWidth()
                             .padding(horizontal = 24.dp),
-                        trailingAction = when (selectedIndex) {
-                            0 -> searchAction
-                            1 -> clearHistoryAction
-                            else -> null
-                        }
+                        trailingAction = clearHistoryAction.takeIf { selectedIndex == 1 }
                     )
                 }
             }
