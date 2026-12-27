@@ -1,9 +1,11 @@
 package com.kaguya.comicsviewer.ui.library
 
-import com.kaguya.comicsviewer.R
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kaguya.comicsviewer.R
+import com.kaguya.comicsviewer.data.prefs.CoverSize
 import com.kaguya.comicsviewer.data.prefs.SettingsRepository
 import com.kaguya.comicsviewer.data.repository.ComicRepository
 import com.kaguya.comicsviewer.domain.model.CacheState
@@ -15,7 +17,9 @@ import com.kaguya.comicsviewer.domain.usecase.CancelDownloadUseCase
 import com.kaguya.comicsviewer.domain.usecase.DownloadComicUseCase
 import com.kaguya.comicsviewer.domain.usecase.ScanSourceUseCase
 import com.kaguya.comicsviewer.util.ToastEvent
+import com.kaguya.comicsviewer.util.toastEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,7 +48,8 @@ data class LibraryUiState(
     val displayMode: LibraryDisplayMode = LibraryDisplayMode.GRID,
     val showCovers: Boolean = true,
     val sortField: ComicSortField = ComicSortField.NAME,
-    val sortAscending: Boolean = true
+    val sortAscending: Boolean = true,
+    val coverSizeLevel: Int = CoverSize.DEFAULT_LEVEL
 )
 
 private data class DisplaySortPrefs(
@@ -53,7 +58,8 @@ private data class DisplaySortPrefs(
     val sortField: ComicSortField,
     val sortAscending: Boolean,
     val enabledReady: Boolean,
-    val enabledIds: Set<Long>
+    val enabledIds: Set<Long>,
+    val coverSizeLevel: Int = CoverSize.DEFAULT_LEVEL
 )
 
 data class ComicRow(
@@ -79,7 +85,8 @@ class LibraryViewModel @Inject constructor(
     private val scanUseCase: ScanSourceUseCase,
     private val downloadUseCase: DownloadComicUseCase,
     private val cancelDownloadUseCase: CancelDownloadUseCase,
-    private val settings: SettingsRepository
+    private val settings: SettingsRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val query = MutableStateFlow("")
@@ -92,6 +99,7 @@ class LibraryViewModel @Inject constructor(
     private val showCovers = MutableStateFlow(true)
     private val sortField = MutableStateFlow(ComicSortField.NAME)
     private val sortAscending = MutableStateFlow(true)
+    private val coverSizeLevel = MutableStateFlow(CoverSize.DEFAULT_LEVEL)
 
     init {
         // 监听设置变化
@@ -101,6 +109,7 @@ class LibraryViewModel @Inject constructor(
                 showCovers.value = s.showCovers
                 sortField.value = s.sortField
                 sortAscending.value = s.sortAscending
+                coverSizeLevel.value = s.coverSizeLevel
             }
         }
     }
@@ -186,6 +195,8 @@ class LibraryViewModel @Inject constructor(
         enabledSourceIds
     ) { dm, scv, sf, asc, (ready, ids) ->
         DisplaySortPrefs(dm, scv, sf, asc, ready, ids)
+    }.combine(coverSizeLevel) { prefs, level ->
+        prefs.copy(coverSizeLevel = level)
     }
 
     fun sortComics(
@@ -230,7 +241,8 @@ class LibraryViewModel @Inject constructor(
             displayMode = prefs.displayMode,
             showCovers = prefs.showCovers,
             sortField = prefs.sortField,
-            sortAscending = prefs.sortAscending
+            sortAscending = prefs.sortAscending,
+            coverSizeLevel = prefs.coverSizeLevel
         ).also {
             Log.d(
                 "LibraryVM",
@@ -248,10 +260,14 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun toggleDisplayMode() {
-        val next =
+        setDisplayMode(
             if (displayMode.value == LibraryDisplayMode.GRID) LibraryDisplayMode.LIST else LibraryDisplayMode.GRID
-        displayMode.value = next
-        viewModelScope.launch { settings.setLibraryDisplayMode(next.ordinal) }
+        )
+    }
+
+    fun setDisplayMode(mode: LibraryDisplayMode) {
+        displayMode.value = mode
+        viewModelScope.launch { settings.setLibraryDisplayMode(mode.ordinal) }
     }
 
     fun setSortField(field: ComicSortField) {
@@ -268,7 +284,7 @@ class LibraryViewModel @Inject constructor(
     /** 在后台索引所有启用的源（不阻塞 UI，可切页面 / 退到后台）。 */
     fun scanAll() {
         scanUseCase.startScanAll()
-        _toastEvents.tryEmit(ToastEvent(R.string.toast_indexing_started, emptyArray()))
+        _toastEvents.tryEmit(appContext.toastEvent(R.string.toast_indexing_started))
     }
 
     /** 在后台索引单个源。 */
@@ -276,7 +292,7 @@ class LibraryViewModel @Inject constructor(
         viewModelScope.launch {
             val source = repository.listEnabledSources().firstOrNull { it.id == sourceId } ?: return@launch
             scanUseCase.startScan(source)
-            _toastEvents.tryEmit(ToastEvent(R.string.toast_indexing_started_named, arrayOf(source.name)))
+            _toastEvents.tryEmit(appContext.toastEvent(R.string.toast_indexing_started_named, source.name))
         }
     }
 

@@ -2,6 +2,7 @@ package com.kaguya.comicsviewer.data.prefs
 
 import com.kaguya.comicsviewer.domain.model.ComicSortField
 import com.kaguya.comicsviewer.domain.model.ReadingMode
+import com.kaguya.comicsviewer.domain.model.ThemeMode
 import com.kaguya.comicsviewer.util.LocaleHelper
 import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -9,20 +10,40 @@ import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
+object CoverSize {
+    const val MIN_LEVEL = 0
+    const val MAX_LEVEL = 9
+    const val LEVEL_COUNT = MAX_LEVEL - MIN_LEVEL + 1
+    const val DEFAULT_LEVEL = 2
+    private const val LIST_COVER_MIN_WIDTH_DP = 60f
+    /** 第 10 档等价于网格第 3 档两列布局下的封面宽度（约 160dp）。 */
+    private const val LIST_COVER_MAX_WIDTH_DP = 160f
+    const val COVER_ASPECT_RATIO = 0.72f
+
+    /** 网格列最小宽度（dp），默认第 3 档为 120dp，与原有设置一致。 */
+    fun gridMinWidthDp(level: Int): Float =
+        80f + level.coerceIn(MIN_LEVEL, MAX_LEVEL) * 20f
+
+    /** 列表模式封面宽度（dp），10 档从 60dp 线性放大到 160dp。 */
+    fun listCoverWidthDp(level: Int): Float {
+        val t = (level.coerceIn(MIN_LEVEL, MAX_LEVEL) - MIN_LEVEL).toFloat() / (MAX_LEVEL - MIN_LEVEL)
+        return LIST_COVER_MIN_WIDTH_DP + t * (LIST_COVER_MAX_WIDTH_DP - LIST_COVER_MIN_WIDTH_DP)
+    }
+}
+
 data class AppSettings(
     val readingMode: ReadingMode,
     val keepScreenOn: Boolean,
     val autoMarkRead: Boolean,
-    val followSystemTheme: Boolean = true,
-    val darkMode: Boolean = false,
-    val dynamicColor: Boolean = true,
     val libraryDisplayMode: Int = 0,
     val showCovers: Boolean = true,
     val indexCoverOnScan: Boolean = true,
     val sortField: ComicSortField = ComicSortField.NAME,
     val sortAscending: Boolean = true,
     val hideFromRecents: Boolean = false,
-    val language: String = LocaleHelper.DEFAULT
+    val language: String = LocaleHelper.DEFAULT,
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val coverSizeLevel: Int = CoverSize.DEFAULT_LEVEL
 )
 
 @Singleton
@@ -33,9 +54,6 @@ class SettingsRepository @Inject constructor() {
     private val keyReadingMode = "reading_mode"
     private val keyKeepScreenOn = "keep_screen_on"
     private val keyAutoMarkRead = "auto_mark_read"
-    private val keyFollowSystemTheme = "follow_system_theme"
-    private val keyDarkMode = "dark_mode"
-    private val keyDynamicColor = "dynamic_color"
     private val keyLibraryDisplayMode = "library_display_mode"
     private val keyShowCovers = "show_covers"
     private val keyIndexCoverOnScan = "index_cover_on_scan"
@@ -43,15 +61,14 @@ class SettingsRepository @Inject constructor() {
     private val keySortAscending = "sort_ascending"
     private val keyHideFromRecents = "hide_from_recents"
     private val keyLanguage = "language"
+    private val keyThemeMode = "theme_mode"
+    private val keyCoverSizeLevel = "cover_size_level"
 
     private fun readSettings(): AppSettings = AppSettings(
         readingMode = kv.decodeString(keyReadingMode)?.let { runCatching { ReadingMode.valueOf(it) }.getOrNull() }
             ?: ReadingMode.PAGED,
         keepScreenOn = kv.decodeBool(keyKeepScreenOn, true),
         autoMarkRead = kv.decodeBool(keyAutoMarkRead, false),
-        followSystemTheme = kv.decodeBool(keyFollowSystemTheme, true),
-        darkMode = kv.decodeBool(keyDarkMode, false),
-        dynamicColor = kv.decodeBool(keyDynamicColor, true),
         libraryDisplayMode = kv.decodeInt(keyLibraryDisplayMode, 0),
         showCovers = kv.decodeBool(keyShowCovers, true),
         indexCoverOnScan = kv.decodeBool(keyIndexCoverOnScan, true),
@@ -59,7 +76,10 @@ class SettingsRepository @Inject constructor() {
             ?: ComicSortField.NAME,
         sortAscending = kv.decodeBool(keySortAscending, true),
         hideFromRecents = kv.decodeBool(keyHideFromRecents, false),
-        language = kv.decodeString(keyLanguage) ?: LocaleHelper.DEFAULT
+        language = kv.decodeString(keyLanguage) ?: LocaleHelper.DEFAULT,
+        themeMode = ThemeMode.fromOrdinal(kv.decodeInt(keyThemeMode, ThemeMode.SYSTEM.ordinal)),
+        coverSizeLevel = kv.decodeInt(keyCoverSizeLevel, CoverSize.DEFAULT_LEVEL)
+            .coerceIn(CoverSize.MIN_LEVEL, CoverSize.MAX_LEVEL)
     )
 
     private val _settings = MutableStateFlow(readSettings())
@@ -81,21 +101,6 @@ class SettingsRepository @Inject constructor() {
 
     fun setAutoMarkRead(enabled: Boolean) {
         kv.encode(keyAutoMarkRead, enabled)
-        emit()
-    }
-
-    fun setFollowSystemTheme(enabled: Boolean) {
-        kv.encode(keyFollowSystemTheme, enabled)
-        emit()
-    }
-
-    fun setDarkMode(enabled: Boolean) {
-        kv.encode(keyDarkMode, enabled)
-        emit()
-    }
-
-    fun setDynamicColor(enabled: Boolean) {
-        kv.encode(keyDynamicColor, enabled)
         emit()
     }
 
@@ -132,6 +137,16 @@ class SettingsRepository @Inject constructor() {
     fun setLanguage(code: String) {
         val lang = if (LocaleHelper.SUPPORTED.contains(code)) code else LocaleHelper.DEFAULT
         kv.encode(keyLanguage, lang)
+        emit()
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        kv.encode(keyThemeMode, mode.ordinal)
+        emit()
+    }
+
+    fun setCoverSizeLevel(level: Int) {
+        kv.encode(keyCoverSizeLevel, level.coerceIn(CoverSize.MIN_LEVEL, CoverSize.MAX_LEVEL))
         emit()
     }
 

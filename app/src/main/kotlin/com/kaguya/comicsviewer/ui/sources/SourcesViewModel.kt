@@ -1,8 +1,9 @@
 package com.kaguya.comicsviewer.ui.sources
 
-import com.kaguya.comicsviewer.R
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.data.prefs.SettingsRepository
 import com.kaguya.comicsviewer.data.repository.ComicRepository
 import com.kaguya.comicsviewer.data.source.smb.SmbClient
@@ -11,7 +12,9 @@ import com.kaguya.comicsviewer.domain.model.ComicSourceType
 import com.kaguya.comicsviewer.domain.usecase.ScanSourceUseCase
 import com.kaguya.comicsviewer.util.FormatUtils
 import com.kaguya.comicsviewer.util.ToastEvent
+import com.kaguya.comicsviewer.util.toastEvent
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +38,8 @@ class SourcesViewModel @Inject constructor(
     private val repository: ComicRepository,
     private val scanUseCase: ScanSourceUseCase,
     private val settings: SettingsRepository,
-    val smbClient: SmbClient
+    val smbClient: SmbClient,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     // 后台 index 状态直接来自 ScanSourceUseCase（Application 级后台协程维护），
@@ -45,6 +49,11 @@ class SourcesViewModel @Inject constructor(
         .map { it.isNotEmpty() }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val stopping: StateFlow<Boolean> = scanUseCase.isStopping
+    val appSettings: StateFlow<com.kaguya.comicsviewer.data.prefs.AppSettings> = settings.settings
+
+    fun setIndexCoverOnScan(enabled: Boolean) {
+        viewModelScope.launch { settings.setIndexCoverOnScan(enabled) }
+    }
 
     // 每个源的漫画数量
     // 同 LibraryViewModel：comics.source_id 是 comic_sources 外键，toggle enabled 会让
@@ -144,13 +153,13 @@ class SourcesViewModel @Inject constructor(
      */
     fun scan(source: ComicSource) {
         scanUseCase.startScan(source)
-        _toastEvents.tryEmit(ToastEvent(R.string.toast_indexing_started_named, arrayOf(source.name)))
+        _toastEvents.tryEmit(appContext.toastEvent(R.string.toast_indexing_started_named, source.name))
     }
 
     /** 在后台索引所有启用的源。 */
     fun scanAllEnabled() {
         scanUseCase.startScanAll()
-        _toastEvents.tryEmit(ToastEvent(R.string.toast_indexing_started, emptyArray()))
+        _toastEvents.tryEmit(appContext.toastEvent(R.string.toast_indexing_started))
     }
 
     /** 请求中止所有正在进行的后台索引。已写入数据库的漫画数据保留。 */

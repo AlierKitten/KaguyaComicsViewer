@@ -17,7 +17,9 @@ object NearbyDevicePermission {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             add(Manifest.permission.NEARBY_WIFI_DEVICES)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+        // ACCESS_LOCAL_NETWORK 自 Android 17 (API 37, CINNAMON_BUN) 引入；
+        // API 36 及更低版本不存在该权限，申请后永远处于未授予状态。
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
             add(Manifest.permission.ACCESS_LOCAL_NETWORK)
         }
     }.toTypedArray()

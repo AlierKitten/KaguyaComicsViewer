@@ -8,10 +8,12 @@
 
     <string name="empty_library">No comics yet, add a source to get started</string>
     <string name="empty_sources">No available sources</string>
-    <string name="add_source">Add Source</string>
+    <string name="add_source">Add Local Source</string>
     <string name="add_local_source">Select Local Folder</string>
     <string name="add_smb_source">Add SMB Remote Source</string>
     <string name="scan_now">Scan Now</string>
+    <string name="start_scan">Start Scan</string>
+    <string name="custom_folders">Custom Sources</string>
     <string name="scanning">Scanning…</string>
     <string name="last_scan">Last scan: %1$s</string>
     <string name="never_scanned">Not scanned yet</string>
@@ -56,12 +58,18 @@
 
     <string name="cache_size">Cache: %1$s</string>
     <string name="free_space">Free Space: %1$s</string>
+    <string name="storage_cache">Cache</string>
+    <string name="storage_covers">Covers</string>
+    <string name="storage_free">Free space</string>
 
     <!-- ===== New strings added for i18n ===== -->
 
     <!-- Library / Recent -->
     <string name="sort">Sort</string>
     <string name="toggle_view">Toggle View</string>
+    <string name="view_grid">Grid</string>
+    <string name="view_list">List</string>
+    <string name="library_options">Display &amp; Sort</string>
     <string name="scan">Scan</string>
     <string name="refresh">Refresh</string>
     <string name="clear">Clear</string>
@@ -72,6 +80,8 @@
     <string name="empty_recent">No reading history</string>
     <string name="empty_recent_hint">Progress will appear here after you start reading or loading comics</string>
     <string name="clear_history">Clear history</string>
+    <string name="clear_history_confirm">This will clear all reading history. Continue?</string>
+    <string name="clear_history_item_confirm">Delete reading history for "%1$s"?</string>
     <string name="finished">Finished</string>
     <string name="read_progress">Read %1$d / %2$s pages</string>
     <string name="state_ready">Ready</string>
@@ -119,6 +129,7 @@
     <string name="source_saved">Source saved</string>
     <string name="source_save_failed">Failed to save source: %1$s</string>
     <string name="source_deleted">Source deleted</string>
+    <string name="delete_source_confirm">Delete source "%1$s"? Your original comic files will not be removed.</string>
     <string name="source_rename_empty">Name cannot be empty</string>
     <string name="stop_indexing">Stop indexing</string>
     <string name="refresh_all">Refresh all</string>
@@ -130,8 +141,8 @@
     <string name="select_share">Select a share</string>
     <string name="dir_empty">(This directory is empty)</string>
     <string name="password_optional">Leave empty for no password</string>
-    <string name="local_source_sub">Local · %1$s</string>
-    <string name="smb_source_sub">SMB %1$s/%2$s · %3$s</string>
+    <string name="local_source_sub">Local</string>
+    <string name="smb_source_sub">SMB %1$s/%2$s</string>
     <string name="scanned_comics_count">Scanned %1$d comics</string>
     <string name="empty_source_comics">No comics in this source yet</string>
 
@@ -154,6 +165,12 @@
     <string name="clear_all_covers">Clear All Covers</string>
     <string name="clear_cache_confirm">This will delete all loaded comic cache files; you\'ll need to reload to read again. Continue?</string>
     <string name="clear_covers_confirm">This will delete all comic cover thumbnails; they will be regenerated after refreshing sources. Continue?</string>
+    <string name="section_personalization">Personalization</string>
+    <string name="appearance_title">Appearance</string>
+    <string name="theme_mode_light">Light</string>
+    <string name="theme_mode_dark">Dark</string>
+    <string name="follow_system">Follow system</string>
+    <string name="cover_size">Cover Size</string>
     <string name="section_theme">Theme</string>
     <string name="follow_system_theme">Follow System Theme</string>
     <string name="follow_system_theme_summary">Use the system light/dark mode setting</string>
@@ -176,6 +193,22 @@
     <string name="toast_already_scanning">Already scanning</string>
     <string name="toast_scan_failed">Scan failed: %1$s</string>
     <string name="toast_load_failed">Load failed: %1$s</string>
+
+    <!-- Other Settings -->
+    <string name="section_other">Other</string>
+    <string name="check_update">Check for Updates</string>
+    <string name="current_version">Current version: %1$s</string>
+    <string name="checking_update">Checking for updates…</string>
+    <string name="update_latest">You already have the latest version</string>
+    <string name="update_available_title">Update Available</string>
+    <string name="update_available_message">Version %1$s is available (current: %2$s). Open the tags page to download?</string>
+    <string name="update_view">View</string>
+    <string name="update_check_failed">Couldn\'t check for updates. Please try again later</string>
+    <string name="feedback">Report an Issue</string>
+    <string name="about">About</string>
+    <string name="about_author">Author</string>
+    <string name="about_repository">Repository</string>
+    <string name="open_browser_failed">Couldn\'t open a browser</string>
 
     <!-- Reader -->
     <string name="current_mode">Current mode: %1$s</string>

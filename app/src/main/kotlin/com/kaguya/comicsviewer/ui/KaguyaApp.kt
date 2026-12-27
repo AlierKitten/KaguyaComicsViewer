@@ -1,113 +1,308 @@
 package com.kaguya.comicsviewer.ui
 
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kaguya.comicsviewer.R
+import com.kaguya.comicsviewer.domain.model.CacheState
+import com.kaguya.comicsviewer.ui.components.DialogAction
+import com.kaguya.comicsviewer.ui.components.DialogActionRow
+import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
 import com.kaguya.comicsviewer.ui.library.LibraryScreen
+import com.kaguya.comicsviewer.ui.library.LibraryViewModel
+import com.kaguya.comicsviewer.ui.library.LoadingDialog
 import com.kaguya.comicsviewer.ui.library.RecentScreen
 import com.kaguya.comicsviewer.ui.reader.ReaderScreen
+import com.kaguya.comicsviewer.ui.settings.AboutScreen
+import com.kaguya.comicsviewer.ui.settings.AppearanceScreen
 import com.kaguya.comicsviewer.ui.settings.SettingsScreen
+import com.kaguya.comicsviewer.ui.settings.StorageScreen
+import com.kaguya.comicsviewer.ui.sources.AddSmbScreen
 import com.kaguya.comicsviewer.ui.sources.SourcesScreen
+import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Scaffold
+import top.yukonga.miuix.kmp.blur.layerBackdrop
+import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassIconButton
+import top.yukonga.miuix.kmp.glass.GlassNavigationBar
+import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
+import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Book
+import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Recent
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.Settings
+import top.yukonga.miuix.kmp.material.GlassShadows
+import top.yukonga.miuix.kmp.nav.core.NavDisplay
+import top.yukonga.miuix.kmp.nav.core.NavKey
+import top.yukonga.miuix.kmp.nav.core.rememberNavBackStack
+import top.yukonga.miuix.kmp.symbol.SymbolWeights
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
+import top.yukonga.miuix.kmp.symbol.toImageVector
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 
-sealed class Tab(val route: String, val label: Int, val icon: ImageVector) {
-    data object Library : Tab("library", R.string.tab_library, Icons.Outlined.AutoStories)
-    data object Recent : Tab("recent", R.string.tab_recent, Icons.Outlined.History)
-    data object Sources : Tab("sources", R.string.tab_sources, Icons.Outlined.Folder)
-    data object Settings : Tab("settings", R.string.tab_settings, Icons.Outlined.Settings)
+@Serializable
+sealed interface Route : NavKey {
+    @Serializable data object Home : Route
+    @Serializable data object Sources : Route
+    @Serializable data object Storage : Route
+    @Serializable data object Appearance : Route
+    @Serializable data object About : Route
+    @Serializable data class Reader(val comicId: Long) : Route
+    @Serializable data object AddSmb : Route
 }
+
+private data class TabItem(
+    val label: Int,
+    val icon: ImageVector
+)
 
 @Composable
 fun KaguyaApp() {
-    val nav = rememberNavController()
-    val backStack by nav.currentBackStackEntryAsState()
+    val backStack = rememberNavBackStack<Route>(Route.Home)
+    val current = backStack.lastOrNull() ?: Route.Home
+    val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.background)
+    val coroutineScope = rememberCoroutineScope()
+
+    val tabs = remember {
+        listOf(
+            TabItem(R.string.tab_library, MiuixIcons.Symbol.Book.toImageVector(SymbolWeights.Regular)),
+            TabItem(R.string.tab_recent, MiuixIcons.Symbol.Recent.toImageVector(SymbolWeights.Regular)),
+            TabItem(R.string.tab_settings, MiuixIcons.Symbol.Settings.toImageVector(SymbolWeights.Regular))
+        )
+    }
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
+    val selectedIndex by remember { derivedStateOf { pagerState.currentPage } }
 
     // 点击已选中的 Tab 时自增，用于通知对应页面滚动到顶部
     var scrollToTopSignal by remember { mutableLongStateOf(0L) }
+    // 漫画库搜索栏展开状态（仅漫画库 tab 显示）
+    var librarySearchVisible by remember { mutableStateOf(false) }
+    // 清除阅读记录确认弹窗
+    var showClearHistoryDialog by remember { mutableStateOf(false) }
+    // 自增通知继续阅读页执行清除
+    var clearHistorySignal by remember { mutableLongStateOf(0L) }
 
-    val tabRoutes = listOf(Tab.Library, Tab.Recent, Tab.Sources, Tab.Settings)
-    val showBar = backStack?.destination?.route in tabRoutes.map { it.route }
+    val showBar = current is Route.Home
 
-    Scaffold(
-        bottomBar = {
-            if (showBar) {
-                NavigationBar {
-                    tabRoutes.forEach { tab ->
-                        val selected = backStack?.destination?.hierarchy?.any { it.route == tab.route } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                if (selected) {
-                                    // 已在当前 Tab，触发滚动到顶部
-                                    scrollToTopSignal++
-                                } else {
-                                    nav.navigate(tab.route) {
-                                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                }
-                            },
-                            icon = { Icon(tab.icon, contentDescription = null) },
-                            label = { Text(stringResource(tab.label)) }
+    fun switchTab(index: Int) {
+        if (index == selectedIndex) {
+            scrollToTopSignal++
+        } else {
+            librarySearchVisible = false
+            coroutineScope.launch {
+                pagerState.animateScrollToPage(index)
+            }
+        }
+    }
+
+    fun openReader(comicId: Long) {
+        if (backStack.none { it == Route.Reader(comicId) }) {
+            backStack.add(Route.Reader(comicId))
+        }
+    }
+
+    if (showClearHistoryDialog) {
+        WindowDialog(
+            show = true,
+            title = stringResource(R.string.clear_history),
+            summary = stringResource(R.string.clear_history_confirm),
+            onDismissRequest = { showClearHistoryDialog = false }
+        ) {
+            DialogActionRow(
+                DialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = { showClearHistoryDialog = false }
+                ),
+                DialogAction(
+                    text = stringResource(R.string.ok),
+                    role = GlassDialogButtonRole.Destructive,
+                    onClick = {
+                        clearHistorySignal++
+                        showClearHistoryDialog = false
+                    }
+                )
+            )
+        }
+    }
+
+    val glassItems = tabs.map { tab ->
+        GlassNavigationItem(
+            icon = tab.icon,
+            label = stringResource(tab.label),
+        )
+    }
+
+    Scaffold { _ ->
+        Box(Modifier.fillMaxSize()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .layerBackdrop(backdrop)
+                    .background(MiuixTheme.colorScheme.surface)
+            ) {
+                NavDisplay(
+                    backStack = backStack,
+                    onBack = { backStack.removeLastOrNull() },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    entry<Route.Home> {
+                        val libraryViewModel: LibraryViewModel = kaguyaHiltViewModel()
+                        val loadingProgress by libraryViewModel.loadingProgress.collectAsStateWithLifecycle()
+
+                        // 加载完成自动打开阅读器与加载弹窗只在此处订阅一次，
+                        // 避免 LibraryScreen / RecentScreen 同时组合时重复触发导航。
+                        LaunchedEffect(loadingProgress?.state) {
+                            if (loadingProgress?.state == CacheState.READY) {
+                                val comicId = loadingProgress!!.comicId
+                                libraryViewModel.dismissLoading()
+                                openReader(comicId)
+                            }
+                        }
+                        loadingProgress?.let { lp ->
+                            if (lp.state in listOf(
+                                    CacheState.DOWNLOADING, CacheState.EXTRACTING,
+                                    CacheState.DOWNLOADED, CacheState.PENDING, CacheState.FAILED
+                                )
+                            ) {
+                                LoadingDialog(
+                                    progress = lp,
+                                    onDismiss = { libraryViewModel.dismissLoading() },
+                                    onCancel = { libraryViewModel.cancelLoading(lp.comicId) }
+                                )
+                            }
+                        }
+
+                        HorizontalPager(
+                            state = pagerState,
+                            userScrollEnabled = false,
+                            beyondViewportPageCount = tabs.lastIndex,
+                            modifier = Modifier.fillMaxSize()
+                        ) { page ->
+                            when (page) {
+                                0 -> LibraryScreen(
+                                    onOpenReader = { id -> openReader(id) },
+                                    scrollToTopSignal = scrollToTopSignal,
+                                    searchVisible = librarySearchVisible,
+                                    onSearchVisibleChange = { librarySearchVisible = it }
+                                )
+                                1 -> RecentScreen(
+                                    onOpenReader = { id -> openReader(id) },
+                                    scrollToTopSignal = scrollToTopSignal,
+                                    clearHistorySignal = clearHistorySignal
+                                )
+                                2 -> SettingsScreen(
+                                    onOpenStorage = { backStack.add(Route.Storage) },
+                                    onOpenAppearance = { backStack.add(Route.Appearance) },
+                                    onOpenSources = { backStack.add(Route.Sources) },
+                                    onOpenAbout = { backStack.add(Route.About) }
+                                )
+                            }
+                        }
+                    }
+                    entry<Route.Sources> {
+                        SourcesScreen(
+                            onBack = { backStack.removeLastOrNull() },
+                            onAddSmb = { backStack.add(Route.AddSmb) }
+                        )
+                    }
+                    entry<Route.AddSmb> {
+                        AddSmbScreen(onBack = { backStack.removeLastOrNull() })
+                    }
+                    entry<Route.Storage> {
+                        StorageScreen(onBack = { backStack.removeLastOrNull() })
+                    }
+                    entry<Route.Appearance> {
+                        AppearanceScreen(onBack = { backStack.removeLastOrNull() })
+                    }
+                    entry<Route.About> {
+                        AboutScreen(onBack = { backStack.removeLastOrNull() })
+                    }
+                    entry<Route.Reader> { route ->
+                        ReaderScreen(
+                            comicId = route.comicId,
+                            onBack = { backStack.removeLastOrNull() }
                         )
                     }
                 }
             }
-        }
-    ) { padding ->
-        AppNavHost(nav, padding, scrollToTopSignal)
-    }
-}
-
-@Composable
-private fun AppNavHost(
-    nav: androidx.navigation.NavHostController,
-    padding: PaddingValues,
-    scrollToTopSignal: Long
-) {
-    NavHost(
-        navController = nav,
-        startDestination = Tab.Library.route,
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(padding)
-    ) {
-        composable(Tab.Library.route) { LibraryScreen(nav, scrollToTopSignal) }
-        composable(Tab.Recent.route) { RecentScreen(nav, scrollToTopSignal) }
-        composable(Tab.Sources.route) { SourcesScreen(nav) }
-        composable(Tab.Settings.route) { SettingsScreen(nav) }
-        composable(
-            route = "reader/{comicId}",
-            arguments = listOf(androidx.navigation.navArgument("comicId") { type = androidx.navigation.NavType.LongType })
-        ) { entry ->
-            val id = entry.arguments?.getLong("comicId") ?: 0L
-            androidx.compose.runtime.key("reader_$id") {
-                ReaderScreen(comicId = id, onBack = { nav.popBackStack() })
+            if (showBar) {
+                GlassNavigationBar(
+                    items = glassItems,
+                    selectedIndex = selectedIndex,
+                    onSelect = { switchTab(it) },
+                    backdrop = backdrop,
+                    material = GlassNavigationBarDefaults.material().copy(blurRadius = 28.dp),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                    trailingAction = when (selectedIndex) {
+                        0 -> {
+                            {
+                                GlassIconButton(
+                                    onClick = { librarySearchVisible = !librarySearchVisible },
+                                    backdrop = backdrop,
+                                    size = GlassNavigationBarDefaults.Height,
+                                    shadow = GlassShadows.Float,
+                                ) {
+                                    Icon(
+                                        painter = rememberSymbolPainter(
+                                            if (librarySearchVisible) MiuixIcons.Symbol.Close1 else MiuixIcons.Symbol.Search
+                                        ),
+                                        contentDescription = stringResource(R.string.search_comics),
+                                        modifier = Modifier.size(28.dp),
+                                        tint = MiuixTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                        1 -> {
+                            {
+                                GlassIconButton(
+                                    onClick = { showClearHistoryDialog = true },
+                                    backdrop = backdrop,
+                                    size = GlassNavigationBarDefaults.Height,
+                                    shadow = GlassShadows.Float,
+                                ) {
+                                    Icon(
+                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
+                                        contentDescription = stringResource(R.string.clear_history),
+                                        modifier = Modifier.size(28.dp),
+                                        tint = MiuixTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                        else -> null
+                    }
+                )
             }
         }
     }

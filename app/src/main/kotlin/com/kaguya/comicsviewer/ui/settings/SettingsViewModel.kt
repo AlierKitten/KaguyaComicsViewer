@@ -1,19 +1,27 @@
 package com.kaguya.comicsviewer.ui.settings
 
+import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.data.prefs.AppSettings
 import com.kaguya.comicsviewer.data.prefs.SettingsRepository
 import com.kaguya.comicsviewer.data.repository.ComicRepository
 import com.kaguya.comicsviewer.domain.model.ReadingMode
+import com.kaguya.comicsviewer.util.AppVersion
 import com.kaguya.comicsviewer.util.CacheDirectories
 import com.kaguya.comicsviewer.util.FormatUtils
+import com.kaguya.comicsviewer.util.UpdateChecker
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -21,10 +29,13 @@ import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 data class SettingsUiState(
-    val settings: AppSettings = AppSettings(ReadingMode.PAGED, true, false, true, false, true),
+    val settings: AppSettings = AppSettings(ReadingMode.PAGED, true, false),
     val cacheSize: String = "0 B",
     val coverSize: String = "0 B",
     val freeSpace: String = "—",
+    val cacheBytes: Long = 0L,
+    val coverBytes: Long = 0L,
+    val freeBytes: Long = 0L,
     val isClearing: Boolean = false,
     val isClearingCovers: Boolean = false,
     val isRefreshing: Boolean = false
@@ -34,12 +45,23 @@ data class SettingsUiState(
 class SettingsViewModel @Inject constructor(
     private val settings: SettingsRepository,
     private val cacheDirs: CacheDirectories,
-    private val repository: ComicRepository
+    private val repository: ComicRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
 
     private val _isClearing = MutableStateFlow(false)
     private val _isClearingCovers = MutableStateFlow(false)
     private val _isRefreshing = MutableStateFlow(false)
+    private val _isCheckingUpdate = MutableStateFlow(false)
+
+    val isCheckingUpdate: StateFlow<Boolean> = _isCheckingUpdate.asStateFlow()
+
+    // 发送字符串资源 ID，由 UI 层用当前语言的 Context 解析（Application Context 不会随 Activity 重建更新语言）
+    private val _toastEvents = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+    val toastEvents = _toastEvents.asSharedFlow()
+
+    private val _newVersion = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val newVersion = _newVersion.asSharedFlow()
 
     private val tick = MutableStateFlow(0L)
 
@@ -50,11 +72,18 @@ class SettingsViewModel @Inject constructor(
         _isRefreshing,
         tick
     ) { s, clearing, clearingCovers, refreshing, _ ->
+        val cacheBytes = cacheDirs.totalSizeBytes()
+        val coverBytes = cacheDirs.coverSizeBytes()
+        val freeBytes = android.os.Environment.getExternalStorageDirectory().usableSpaceOrZero()
+            .takeIf { it > 0L } ?: java.io.File("/").usableSpaceOrZero()
         SettingsUiState(
             settings = s,
-            cacheSize = FormatUtils.formatBytes(cacheDirs.totalSizeBytes()),
-            coverSize = FormatUtils.formatBytes(cacheDirs.coverSizeBytes()),
-            freeSpace = FormatUtils.formatBytes(java.io.File("/").usableSpaceOrZero()),
+            cacheSize = FormatUtils.formatBytes(cacheBytes),
+            coverSize = FormatUtils.formatBytes(coverBytes),
+            freeSpace = FormatUtils.formatBytes(freeBytes),
+            cacheBytes = cacheBytes,
+            coverBytes = coverBytes,
+            freeBytes = freeBytes,
             isClearing = clearing,
             isClearingCovers = clearingCovers,
             isRefreshing = refreshing
@@ -64,19 +93,38 @@ class SettingsViewModel @Inject constructor(
     fun setMode(mode: ReadingMode) = viewModelScope.launch { settings.setReadingMode(mode) }
     fun setKeepScreenOn(enabled: Boolean) = viewModelScope.launch { settings.setKeepScreenOn(enabled) }
     fun setAutoMarkRead(enabled: Boolean) = viewModelScope.launch { settings.setAutoMarkRead(enabled) }
-    fun setFollowSystemTheme(enabled: Boolean) = viewModelScope.launch {
-        settings.setFollowSystemTheme(enabled)
-        // 开启跟随系统时，自动关闭手动深色模式
-        if (enabled) {
-            settings.setDarkMode(false)
-        }
-    }
-    fun setDarkMode(enabled: Boolean) = viewModelScope.launch { settings.setDarkMode(enabled) }
-    fun setDynamicColor(enabled: Boolean) = viewModelScope.launch { settings.setDynamicColor(enabled) }
     fun setShowCovers(enabled: Boolean) = viewModelScope.launch { settings.setShowCovers(enabled) }
     fun setIndexCoverOnScan(enabled: Boolean) = viewModelScope.launch { settings.setIndexCoverOnScan(enabled) }
     fun setHideFromRecents(enabled: Boolean) = viewModelScope.launch { settings.setHideFromRecents(enabled) }
     fun setLanguage(code: String) = viewModelScope.launch { settings.setLanguage(code) }
+    fun setThemeMode(mode: com.kaguya.comicsviewer.domain.model.ThemeMode) =
+        viewModelScope.launch { settings.setThemeMode(mode) }
+    fun setCoverSizeLevel(level: Int) = viewModelScope.launch { settings.setCoverSizeLevel(level) }
+
+    /** 检查 GitHub tags 是否有高于当前版本号的发布。 */
+    fun checkUpdate() {
+        if (_isCheckingUpdate.value) return
+        viewModelScope.launch {
+            _isCheckingUpdate.value = true
+            try {
+                val newer = withContext(Dispatchers.IO) {
+                    val current = AppVersion.versionName(appContext)
+                        ?: error("Unable to read current version name")
+                    UpdateChecker.findNewerVersion(current)
+                }
+                if (newer != null) {
+                    _newVersion.emit(newer)
+                } else {
+                    _toastEvents.tryEmit(R.string.update_latest)
+                }
+            } catch (e: Exception) {
+                Log.e("SettingsVM", "failed to check update", e)
+                _toastEvents.tryEmit(R.string.update_check_failed)
+            } finally {
+                _isCheckingUpdate.value = false
+            }
+        }
+    }
 
     /** 立即刷新存储占用统计。 */
     fun refreshStorage() {

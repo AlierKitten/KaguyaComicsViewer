@@ -8,10 +8,12 @@
 
     <string name="empty_library">まだ漫画がありません。ソースを追加してください</string>
     <string name="empty_sources">まだソースが追加されていません</string>
-    <string name="add_source">ソースを追加</string>
+    <string name="add_source">ローカルソースを追加</string>
     <string name="add_local_source">ローカルフォルダを選ぶ</string>
     <string name="add_smb_source">SMBソースを追加</string>
     <string name="scan_now">今すぐスキャン</string>
+    <string name="start_scan">スキャン開始</string>
+    <string name="custom_folders">カスタムソース</string>
     <string name="scanning">スキャン中…</string>
     <string name="last_scan">前回のスキャン：%1$s</string>
     <string name="never_scanned">まだスキャンしていません</string>
@@ -60,6 +62,9 @@
     <!-- Library / Recent -->
     <string name="sort">並べ替え</string>
     <string name="toggle_view">表示を切り替え</string>
+    <string name="view_grid">グリッド</string>
+    <string name="view_list">リスト</string>
+    <string name="library_options">表示と並び替え</string>
     <string name="scan">スキャン</string>
     <string name="refresh">更新</string>
     <string name="clear">クリア</string>
@@ -70,6 +75,8 @@
     <string name="empty_recent">まだ何もありません</string>
     <string name="empty_recent_hint">読書を始めると、ここに進捗が表示されます</string>
     <string name="clear_history">履歴を消す</string>
+    <string name="clear_history_confirm">すべての閲覧履歴を削除します。続けますか？</string>
+    <string name="clear_history_item_confirm">「%1$s」の閲覧履歴を削除しますか？</string>
     <string name="finished">読了</string>
     <string name="read_progress">%1$d / %2$s ページ読了</string>
     <string name="state_ready">準備完了</string>
@@ -117,6 +124,7 @@
     <string name="source_saved">ソースを保存しました</string>
     <string name="source_save_failed">ソースを保存できませんでした：%1$s</string>
     <string name="source_deleted">ソースを削除しました</string>
+    <string name="delete_source_confirm">ソース「%1$s」を削除しますか？元の漫画ファイルは削除されません。</string>
     <string name="source_rename_empty">名前を空にすることはできません</string>
     <string name="stop_indexing">停止</string>
     <string name="refresh_all">すべて更新</string>
@@ -128,8 +136,8 @@
     <string name="select_share">共有を選択</string>
     <string name="dir_empty">（このフォルダは空です）</string>
     <string name="password_optional">パスワードがない場合は空のまま</string>
-    <string name="local_source_sub">ローカル · %1$s</string>
-    <string name="smb_source_sub">SMB %1$s/%2$s · %3$s</string>
+    <string name="local_source_sub">ローカル</string>
+    <string name="smb_source_sub">SMB %1$s/%2$s</string>
     <string name="scanned_comics_count">%1$d 作品を見つけました</string>
     <string name="empty_source_comics">まだ漫画がありません</string>
 
@@ -145,6 +153,9 @@
     <string name="index_covers">スキャン時に表紙を作成</string>
     <string name="index_covers_summary">ソースをスキャンするときに表紙サムネイルを作る</string>
     <string name="section_storage">ストレージ</string>
+    <string name="storage_cache">キャッシュ</string>
+    <string name="storage_covers">表紙</string>
+    <string name="storage_free">空き容量</string>
     <string name="cache_label">キャッシュ：</string>
     <string name="covers_label">表紙：</string>
     <string name="cleaning">クリーニング中…</string>
@@ -152,6 +163,12 @@
     <string name="clear_all_covers">すべての表紙を削除</string>
     <string name="clear_cache_confirm">読み込み済みの漫画キャッシュをすべて削除します。もう一度読むには再読み込みが必要です。続行しますか？</string>
     <string name="clear_covers_confirm">すべての表紙サムネイルを削除します。ソースを更新すると再生成されます。続行しますか？</string>
+    <string name="section_personalization">パーソナライズ</string>
+    <string name="appearance_title">外観</string>
+    <string name="theme_mode_light">ライトモード</string>
+    <string name="theme_mode_dark">ダークモード</string>
+    <string name="follow_system">システムに合わせる</string>
+    <string name="cover_size">表紙のサイズ</string>
     <string name="section_theme">テーマ</string>
     <string name="follow_system_theme">システムのテーマに合わせる</string>
     <string name="follow_system_theme_summary">システムのライト/ダーク設定を使う</string>
@@ -174,6 +191,22 @@
     <string name="toast_already_scanning">既にスキャン中です</string>
     <string name="toast_scan_failed">スキャン失敗：%1$s</string>
     <string name="toast_load_failed">読み込み失敗：%1$s</string>
+
+    <!-- その他 -->
+    <string name="section_other">その他</string>
+    <string name="check_update">アップデートを確認</string>
+    <string name="current_version">現在のバージョン：%1$s</string>
+    <string name="checking_update">アップデートを確認中…</string>
+    <string name="update_latest">最新バージョンです</string>
+    <string name="update_available_title">新しいバージョンがあります</string>
+    <string name="update_available_message">バージョン %1$s が利用可能です（現在：%2$s）。タグページを開きますか？</string>
+    <string name="update_view">確認する</string>
+    <string name="update_check_failed">アップデートの確認に失敗しました。後でもう一度お試しください</string>
+    <string name="feedback">不具合を報告</string>
+    <string name="about">このアプリについて</string>
+    <string name="about_author">作者</string>
+    <string name="about_repository">プロジェクトリポジトリ</string>
+    <string name="open_browser_failed">ブラウザを開けませんでした</string>
 
     <!-- Reader -->
     <string name="current_mode">モード：%1$s</string>

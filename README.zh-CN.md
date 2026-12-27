@@ -8,7 +8,7 @@
 
 **一款面向本地文件夹与局域网 SMB 漫画库的 Android 漫画阅读器**
 
-`Kotlin` · `Jetpack Compose` · `Material 3` · `Android 10+`
+`Kotlin` · `Jetpack Compose` · `Miuix` · `Android 13+`
 
 </div>
 
@@ -55,7 +55,7 @@
 
 ### 外观与个性化
 
-- 主题：跟随系统 / 强制深色 / Android 12+ 动态取色（Material You）。
+- 主题：基于 **Miuix** 的 `System` / `MonetSystem` 主题，自动跟随系统明暗与动态取色。
 - 多语言：**简体中文 / English / 日本語**（跟随系统，也可手动指定）。
 - 隐私：可开启「隐藏最近任务预览」，在最近任务列表中遮罩应用内容。
 
@@ -92,9 +92,9 @@
 
 环境要求：
 
-- JDK **17** 及以上
-- Android SDK，`compileSdk 37` / `minSdk 29` / `targetSdk 37`
-- Gradle 8.x（仓库已配置阿里云与 Google 镜像）
+- JDK **21** 及以上
+- Android SDK，`compileSdk 37.2` / `minSdk 33` / `targetSdk 37`（需安装 `platforms;android-37.2`）
+- Gradle 9.8+（仓库已配置阿里云与 Google 镜像）
 
 ```bash
 # 调试包
@@ -112,7 +112,7 @@ Windows 下使用 `gradlew.bat assembleDebug`。
 
 | 领域 | 选型 |
 | --- | --- |
-| 语言 / UI | Kotlin 2.1.20、Jetpack Compose（BOM 2024.12.01）、Material 3 |
+| 语言 / UI | Kotlin 2.5.0、Jetpack Compose（BOM 2026.11.01）、Miuix 0.9.5-rc06（全模块：ui / preference / icons-symbol / material / blur / squircle / glass / nav） |
 | 依赖注入 | Hilt（含 Hilt-Work） |
 | 数据库 | Room |
 | 后台任务 | WorkManager + 前台服务 |
