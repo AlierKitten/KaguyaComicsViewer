@@ -12,6 +12,32 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Generate changelog
+        id: changelog
+        run: |
+          CURRENT_TAG="${GITHUB_REF_NAME}"
+          PREV_TAG=$(git tag --list '*.*.*' --sort=-version:refname --merged "$CURRENT_TAG" | grep -Fxv "$CURRENT_TAG" | head -n 1 || true)
+          if [ -n "$PREV_TAG" ]; then
+            RANGE="${PREV_TAG}..${CURRENT_TAG}"
+          else
+            RANGE=$(git rev-list --max-parents=0 HEAD)
+          fi
+          CHANGES=$(git log "$RANGE" --no-merges --pretty=format:'- %s (%h)')
+          if [ -z "$CHANGES" ]; then
+            CHANGES="- No commits found"
+          fi
+          DELIM="CHANGELOG_EOF_$(date +%s)"
+          {
+            echo "changelog<<$DELIM"
+            echo "$CHANGES"
+            echo "$DELIM"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Prepare release info
         id: info
         run: |
@@ -29,7 +55,7 @@ jobs:
           prerelease: false
           body: |
             ## 📋 Change Log
-            <!-- 在此填写本次版本的变更内容 -->
+            ${{ steps.changelog.outputs.changelog }}
 
             ---
             *🔄 Auto created with GitHub Actions at ${{ steps.info.outputs.timestamp }} (Git Hash: ${{ steps.info.outputs.git_hash }})*
