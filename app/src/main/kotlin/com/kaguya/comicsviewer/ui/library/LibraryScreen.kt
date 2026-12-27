@@ -51,9 +51,11 @@ import com.kaguya.comicsviewer.domain.model.CacheState
 import com.kaguya.comicsviewer.domain.model.ComicSortField
 import com.kaguya.comicsviewer.ui.components.DialogAction
 import com.kaguya.comicsviewer.ui.components.DialogActionRow
+import com.kaguya.comicsviewer.ui.components.LocalTabletCenterObstructionStart
+import com.kaguya.comicsviewer.ui.components.LocalTabletTitleAlpha
 import com.kaguya.comicsviewer.ui.components.SymbolIcon
+import com.kaguya.comicsviewer.ui.components.bottomNavigationSpace
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
-import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
 import com.kaguya.comicsviewer.util.FormatUtils
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
@@ -95,6 +97,7 @@ fun LibraryScreen(
     scrollToTopSignal: Long = 0L,
     searchVisible: Boolean = false,
     onSearchVisibleChange: (Boolean) -> Unit = {},
+    tabletAction: (@Composable () -> Unit)? = null,
     viewModel: LibraryViewModel = kaguyaHiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -131,6 +134,8 @@ fun LibraryScreen(
                 progressiveBlur = true,
                 backdrop = backdrop,
                 scrollBehavior = scrollBehavior,
+                titleAlpha = LocalTabletTitleAlpha.current,
+                centerObstructionStart = LocalTabletCenterObstructionStart.current,
                 actions = {
                     var showOptions by remember { mutableStateOf(false) }
                     val labels = mapOf(
@@ -187,6 +192,7 @@ fun LibraryScreen(
                             collapseOnSelection = true
                         )
                     }
+                    tabletAction?.invoke()
                 }
             )
         }
@@ -210,7 +216,7 @@ fun LibraryScreen(
                     columns = GridCells.Adaptive(coverMinWidth),
                     contentPadding = PaddingValues(
                         start = 16.dp, top = topContentPadding,
-                        end = 16.dp, bottom = 16.dp + FloatingNavigationBarSpace
+                        end = 16.dp, bottom = 16.dp + bottomNavigationSpace()
                     ),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -229,7 +235,7 @@ fun LibraryScreen(
                     state = listState,
                     contentPadding = PaddingValues(
                         start = 16.dp, top = topContentPadding,
-                        end = 16.dp, bottom = 16.dp + FloatingNavigationBarSpace
+                        end = 16.dp, bottom = 16.dp + bottomNavigationSpace()
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier
@@ -409,14 +415,14 @@ private fun gridCoverModifier(): Modifier = Modifier
     .background(MiuixTheme.colorScheme.background)
 
 @Composable
-private fun listCoverModifier(): Modifier = Modifier
-    .shadow(elevation = 3.dp, shape = RoundedCornerShape(CardDefaults.CornerRadius))
-    .squircleClip(CardDefaults.CornerRadius)
-    .squircleBackground(MiuixTheme.colorScheme.background, CardDefaults.CornerRadius)
+internal fun listCoverModifier(cornerRadius: Dp = CardDefaults.CornerRadius): Modifier = Modifier
+    .shadow(elevation = 3.dp, shape = RoundedCornerShape(cornerRadius))
+    .squircleClip(cornerRadius)
+    .squircleBackground(MiuixTheme.colorScheme.background, cornerRadius)
     .squircleBorder(
         width = 1.dp,
         color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = 0.18f),
-        cornerRadius = CardDefaults.CornerRadius
+        cornerRadius = cornerRadius
     )
 
 @Composable

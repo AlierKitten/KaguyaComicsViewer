@@ -43,7 +43,7 @@ import kotlin.math.roundToInt
 import com.kaguya.comicsviewer.data.prefs.CoverSize
 import com.kaguya.comicsviewer.domain.model.ThemeMode
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
-import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
+import com.kaguya.comicsviewer.ui.components.bottomNavigationSpace
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
@@ -112,7 +112,7 @@ fun AppearanceScreen(
                     .nestedScroll(scrollBehavior.nestedScrollConnection),
                 contentPadding = PaddingValues(
                     top = padding.calculateTopPadding() + 12.dp,
-                    bottom = padding.calculateBottomPadding() + FloatingNavigationBarSpace + 16.dp
+                    bottom = padding.calculateBottomPadding() + bottomNavigationSpace() + 16.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 overscrollEffect = null
@@ -157,6 +157,11 @@ fun AppearanceScreen(
                             followSystem = checked
                             viewModel.setThemeMode(if (checked) ThemeMode.SYSTEM else effectiveMode)
                         }
+                    )
+                    SwitchPreference(
+                        title = stringResource(R.string.enable_tablet_optimization),
+                        checked = state.settings.enableTabletOptimization,
+                        onCheckedChange = viewModel::setEnableTabletOptimization
                     )
                 }
             }

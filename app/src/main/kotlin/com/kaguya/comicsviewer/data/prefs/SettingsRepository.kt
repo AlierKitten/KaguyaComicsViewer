@@ -45,7 +45,8 @@ data class AppSettings(
     val language: String = LocaleHelper.DEFAULT,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val coverSizeLevel: Int = CoverSize.DEFAULT_LEVEL,
-    val defaultLaunchPage: DefaultLaunchPage = DefaultLaunchPage.LIBRARY
+    val defaultLaunchPage: DefaultLaunchPage = DefaultLaunchPage.LIBRARY,
+    val enableTabletOptimization: Boolean = true
 )
 
 @Singleton
@@ -66,6 +67,7 @@ class SettingsRepository @Inject constructor() {
     private val keyThemeMode = "theme_mode"
     private val keyCoverSizeLevel = "cover_size_level"
     private val keyDefaultLaunchPage = "default_launch_page"
+    private val keyEnableTabletOptimization = "enable_tablet_optimization"
 
     private fun readSettings(): AppSettings = AppSettings(
         readingMode = kv.decodeString(keyReadingMode)?.let { runCatching { ReadingMode.valueOf(it) }.getOrNull() }
@@ -85,7 +87,8 @@ class SettingsRepository @Inject constructor() {
             .coerceIn(CoverSize.MIN_LEVEL, CoverSize.MAX_LEVEL),
         defaultLaunchPage = kv.decodeString(keyDefaultLaunchPage)
             ?.let { runCatching { DefaultLaunchPage.valueOf(it) }.getOrNull() }
-            ?: DefaultLaunchPage.LIBRARY
+            ?: DefaultLaunchPage.LIBRARY,
+        enableTabletOptimization = kv.decodeBool(keyEnableTabletOptimization, true)
     )
 
     private val _settings = MutableStateFlow(readSettings())
@@ -158,6 +161,11 @@ class SettingsRepository @Inject constructor() {
 
     fun setDefaultLaunchPage(page: DefaultLaunchPage) {
         kv.encode(keyDefaultLaunchPage, page.name)
+        emit()
+    }
+
+    fun setEnableTabletOptimization(enabled: Boolean) {
+        kv.encode(keyEnableTabletOptimization, enabled)
         emit()
     }
 

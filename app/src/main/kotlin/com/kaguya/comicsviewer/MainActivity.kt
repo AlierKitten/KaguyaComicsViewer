@@ -80,7 +80,10 @@ class MainActivity : ComponentActivity() {
 
             KaguyaTheme(themeMode = settings.themeMode) {
                 CompositionLocalProvider(LocalSpacing provides Spacing()) {
-                    KaguyaApp(initialPage = initialTab)
+                    KaguyaApp(
+                        initialPage = initialTab,
+                        enableTabletOptimization = settings.enableTabletOptimization
+                    )
                 }
             }
         }

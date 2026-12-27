@@ -53,7 +53,7 @@ import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.ui.components.DialogAction
 import com.kaguya.comicsviewer.ui.components.DialogActionRow
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
-import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
+import com.kaguya.comicsviewer.ui.components.bottomNavigationSpace
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
@@ -174,7 +174,7 @@ fun StorageScreen(
                 .layerBackdrop(backdrop),
             contentPadding = PaddingValues(
                 top = padding.calculateTopPadding() + 24.dp,
-                bottom = padding.calculateBottomPadding() + FloatingNavigationBarSpace + 16.dp
+                bottom = padding.calculateBottomPadding() + bottomNavigationSpace() + 16.dp
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

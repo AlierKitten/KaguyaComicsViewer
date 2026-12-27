@@ -31,7 +31,9 @@ import com.kaguya.comicsviewer.domain.model.ReadingMode
 import com.kaguya.comicsviewer.ui.components.DialogAction
 import com.kaguya.comicsviewer.ui.components.DialogActionRow
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
-import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
+import com.kaguya.comicsviewer.ui.components.LocalTabletCenterObstructionStart
+import com.kaguya.comicsviewer.ui.components.LocalTabletTitleAlpha
+import com.kaguya.comicsviewer.ui.components.bottomNavigationSpace
 import com.kaguya.comicsviewer.util.AppVersion
 import com.kaguya.comicsviewer.util.LocaleHelper
 import com.kaguya.comicsviewer.util.UpdateChecker
@@ -120,7 +122,9 @@ fun SettingsScreen(
                 title = stringResource(R.string.settings_title),
                 progressiveBlur = true,
                 backdrop = backdrop,
-                scrollBehavior = scrollBehavior
+                scrollBehavior = scrollBehavior,
+                titleAlpha = LocalTabletTitleAlpha.current,
+                centerObstructionStart = LocalTabletCenterObstructionStart.current
             )
         }
     ) { padding ->
@@ -132,7 +136,7 @@ fun SettingsScreen(
                 .layerBackdrop(backdrop),
             contentPadding = PaddingValues(
                 top = padding.calculateTopPadding(),
-                bottom = padding.calculateBottomPadding() + FloatingNavigationBarSpace
+                bottom = padding.calculateBottomPadding() + bottomNavigationSpace()
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

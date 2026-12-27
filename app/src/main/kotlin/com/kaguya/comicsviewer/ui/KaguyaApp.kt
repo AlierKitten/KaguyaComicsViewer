@@ -3,12 +3,19 @@ package com.kaguya.comicsviewer.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.captionBar
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -21,13 +28,22 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.domain.model.CacheState
 import com.kaguya.comicsviewer.ui.components.DialogAction
 import com.kaguya.comicsviewer.ui.components.DialogActionRow
+import com.kaguya.comicsviewer.ui.components.LocalBottomNavigationSpace
+import com.kaguya.comicsviewer.ui.components.LocalTabletCenterObstructionStart
+import com.kaguya.comicsviewer.ui.components.LocalTabletTitleAlpha
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
+import com.kaguya.comicsviewer.ui.components.shouldExpandTabletRail
+import com.kaguya.comicsviewer.ui.components.shouldUseTabletNavigation
+import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
 import com.kaguya.comicsviewer.ui.library.LibraryScreen
 import com.kaguya.comicsviewer.ui.library.LibraryViewModel
 import com.kaguya.comicsviewer.ui.library.LoadingDialog
@@ -41,6 +57,7 @@ import com.kaguya.comicsviewer.ui.sources.AddSmbScreen
 import com.kaguya.comicsviewer.ui.sources.SourcesScreen
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.blur.layerBackdrop
@@ -50,6 +67,10 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassNavigationBar
 import top.yukonga.miuix.kmp.glass.GlassNavigationBarDefaults
 import top.yukonga.miuix.kmp.glass.GlassNavigationItem
+import top.yukonga.miuix.kmp.glass.GlassNavigationRail
+import top.yukonga.miuix.kmp.glass.GlassNavigationRailDefaults
+import top.yukonga.miuix.kmp.glass.GlassTopAppBarDefaults
+import top.yukonga.miuix.kmp.glass.rememberGlassNavigationRailState
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.Close1
@@ -84,7 +105,10 @@ private data class TabItem(
 )
 
 @Composable
-fun KaguyaApp(initialPage: Int = 0) {
+fun KaguyaApp(
+    initialPage: Int = 0,
+    enableTabletOptimization: Boolean = true
+) {
     val backStack = rememberNavBackStack<Route>(Route.Home)
     val current = backStack.lastOrNull() ?: Route.Home
     val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.background)
@@ -113,6 +137,48 @@ fun KaguyaApp(initialPage: Int = 0) {
     var clearHistorySignal by remember { mutableLongStateOf(0L) }
 
     val showBar = current is Route.Home
+    val isTablet = enableTabletOptimization && shouldUseTabletNavigation()
+    val expandRail = shouldExpandTabletRail()
+    val railState = rememberGlassNavigationRailState(initialExpanded = expandRail)
+    LaunchedEffect(isTablet, expandRail) {
+        if (isTablet) railState.expanded = expandRail
+    }
+    val tabletTitleAlpha: () -> Float = remember(isTablet, railState) {
+        { if (isTablet) railState.progress else 1f }
+    }
+    val tabletCenterObstructionStart: Dp =
+        if (isTablet && !railState.expanded && railState.collapsedWidth > 0.dp) {
+            railState.collapsedStart
+        } else {
+            Dp.Unspecified
+        }
+    // 与 miuix 示例的 contentInsets 一致：仅让页面内容避开覆盖式玻璃侧栏，
+    // 整屏背景与 backdrop 记录保持不位移，供侧栏玻璃模糊采样。
+    val railOverlayStart: () -> Dp = remember(isTablet, railState) {
+        {
+            if (isTablet) {
+                (GlassNavigationRailDefaults.Margin + GlassNavigationRailDefaults.ExpandedWidth) *
+                    railState.progress
+            } else {
+                0.dp
+            }
+        }
+    }
+    val systemInsets = WindowInsets.systemBars.union(WindowInsets.captionBar).union(WindowInsets.displayCutout)
+    val railContentInsets = remember(railOverlayStart, systemInsets) {
+        object : WindowInsets {
+            override fun getLeft(density: Density, layoutDirection: LayoutDirection): Int =
+                systemInsets.getLeft(density, layoutDirection) +
+                    if (layoutDirection == LayoutDirection.Ltr) with(density) { railOverlayStart().roundToPx() } else 0
+
+            override fun getRight(density: Density, layoutDirection: LayoutDirection): Int =
+                systemInsets.getRight(density, layoutDirection) +
+                    if (layoutDirection == LayoutDirection.Rtl) with(density) { railOverlayStart().roundToPx() } else 0
+
+            override fun getTop(density: Density): Int = 0
+            override fun getBottom(density: Density): Int = 0
+        }
+    }
 
     fun switchTab(index: Int) {
         if (index == selectedIndex) {
@@ -162,19 +228,57 @@ fun KaguyaApp(initialPage: Int = 0) {
         )
     }
 
+    val searchAction: @Composable () -> Unit = {
+        GlassIconButton(
+            onClick = { librarySearchVisible = !librarySearchVisible },
+            backdrop = backdrop,
+            size = if (isTablet) GlassTopAppBarDefaults.ButtonSize else GlassNavigationBarDefaults.Height,
+            shadow = if (isTablet) GlassShadows.Regular else GlassShadows.Float,
+        ) {
+            Icon(
+                painter = rememberSymbolPainter(
+                    if (librarySearchVisible) MiuixIcons.Symbol.Close1 else MiuixIcons.Symbol.Search
+                ),
+                contentDescription = stringResource(R.string.search_comics),
+                modifier = Modifier.size(28.dp),
+                tint = MiuixTheme.colorScheme.onSurface
+            )
+        }
+    }
+    val clearHistoryAction: @Composable () -> Unit = {
+        GlassIconButton(
+            onClick = { showClearHistoryDialog = true },
+            backdrop = backdrop,
+            size = if (isTablet) GlassTopAppBarDefaults.ButtonSize else GlassNavigationBarDefaults.Height,
+            shadow = if (isTablet) GlassShadows.Regular else GlassShadows.Float,
+        ) {
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
+                contentDescription = stringResource(R.string.clear_history),
+                modifier = Modifier.size(28.dp),
+                tint = MiuixTheme.colorScheme.onSurface
+            )
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalBottomNavigationSpace provides if (isTablet) 0.dp else FloatingNavigationBarSpace,
+        LocalTabletTitleAlpha provides tabletTitleAlpha,
+        LocalTabletCenterObstructionStart provides tabletCenterObstructionStart,
+    ) {
     Scaffold { _ ->
-        Box(Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .layerBackdrop(backdrop)
-                    .background(MiuixTheme.colorScheme.surface)
-            ) {
-                NavDisplay(
-                    backStack = backStack,
-                    onBack = { backStack.removeLastOrNull() },
-                    modifier = Modifier.fillMaxSize()
-                ) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(MiuixTheme.colorScheme.surface)
+        ) {
+            Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+                Box(Modifier.fillMaxSize().background(MiuixTheme.colorScheme.surface)) {
+                    NavDisplay(
+                        backStack = backStack,
+                        onBack = { backStack.removeLastOrNull() },
+                        modifier = Modifier.fillMaxSize()
+                    ) {
                     entry<Route.Home> {
                         val libraryViewModel: LibraryViewModel = kaguyaHiltViewModel()
                         val loadingProgress by libraryViewModel.loadingProgress.collectAsStateWithLifecycle()
@@ -202,30 +306,34 @@ fun KaguyaApp(initialPage: Int = 0) {
                             }
                         }
 
-                        HorizontalPager(
-                            state = pagerState,
-                            userScrollEnabled = false,
-                            beyondViewportPageCount = tabs.lastIndex,
-                            modifier = Modifier.fillMaxSize()
-                        ) { page ->
-                            when (page) {
-                                0 -> LibraryScreen(
-                                    onOpenReader = { id -> openReader(id) },
-                                    scrollToTopSignal = scrollToTopSignal,
-                                    searchVisible = librarySearchVisible,
-                                    onSearchVisibleChange = { librarySearchVisible = it }
-                                )
-                                1 -> RecentScreen(
-                                    onOpenReader = { id -> openReader(id) },
-                                    scrollToTopSignal = scrollToTopSignal,
-                                    clearHistorySignal = clearHistorySignal
-                                )
-                                2 -> SettingsScreen(
-                                    onOpenStorage = { backStack.add(Route.Storage) },
-                                    onOpenAppearance = { backStack.add(Route.Appearance) },
-                                    onOpenSources = { backStack.add(Route.Sources) },
-                                    onOpenAbout = { backStack.add(Route.About) }
-                                )
+                        Box(Modifier.fillMaxSize().windowInsetsPadding(railContentInsets)) {
+                            HorizontalPager(
+                                state = pagerState,
+                                userScrollEnabled = false,
+                                beyondViewportPageCount = tabs.lastIndex,
+                                modifier = Modifier.fillMaxSize()
+                            ) { page ->
+                                when (page) {
+                                    0 -> LibraryScreen(
+                                        onOpenReader = { id -> openReader(id) },
+                                        scrollToTopSignal = scrollToTopSignal,
+                                        searchVisible = librarySearchVisible,
+                                        onSearchVisibleChange = { librarySearchVisible = it },
+                                        tabletAction = searchAction.takeIf { isTablet && selectedIndex == 0 }
+                                    )
+                                    1 -> RecentScreen(
+                                        onOpenReader = { id -> openReader(id) },
+                                        scrollToTopSignal = scrollToTopSignal,
+                                        clearHistorySignal = clearHistorySignal,
+                                        tabletAction = clearHistoryAction.takeIf { isTablet && selectedIndex == 1 }
+                                    )
+                                    2 -> SettingsScreen(
+                                        onOpenStorage = { backStack.add(Route.Storage) },
+                                        onOpenAppearance = { backStack.add(Route.Appearance) },
+                                        onOpenSources = { backStack.add(Route.Sources) },
+                                        onOpenAbout = { backStack.add(Route.About) }
+                                    )
+                                }
                             }
                         }
                     }
@@ -255,58 +363,38 @@ fun KaguyaApp(initialPage: Int = 0) {
                     }
                 }
             }
+                }
             if (showBar) {
-                GlassNavigationBar(
-                    items = glassItems,
-                    selectedIndex = selectedIndex,
-                    onSelect = { switchTab(it) },
-                    backdrop = backdrop,
-                    material = GlassNavigationBarDefaults.material().copy(blurRadius = 28.dp),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp),
-                    trailingAction = when (selectedIndex) {
-                        0 -> {
-                            {
-                                GlassIconButton(
-                                    onClick = { librarySearchVisible = !librarySearchVisible },
-                                    backdrop = backdrop,
-                                    size = GlassNavigationBarDefaults.Height,
-                                    shadow = GlassShadows.Float,
-                                ) {
-                                    Icon(
-                                        painter = rememberSymbolPainter(
-                                            if (librarySearchVisible) MiuixIcons.Symbol.Close1 else MiuixIcons.Symbol.Search
-                                        ),
-                                        contentDescription = stringResource(R.string.search_comics),
-                                        modifier = Modifier.size(28.dp),
-                                        tint = MiuixTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
+                if (isTablet) {
+                    GlassNavigationRail(
+                        items = glassItems,
+                        selectedIndex = selectedIndex,
+                        onSelect = { switchTab(it) },
+                        backdrop = backdrop,
+                        modifier = Modifier.windowInsetsPadding(systemInsets),
+                        defaultWindowInsetsPadding = false,
+                        state = railState,
+                    )
+                } else {
+                    GlassNavigationBar(
+                        items = glassItems,
+                        selectedIndex = selectedIndex,
+                        onSelect = { switchTab(it) },
+                        backdrop = backdrop,
+                        material = GlassNavigationBarDefaults.material().copy(blurRadius = 28.dp),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp),
+                        trailingAction = when (selectedIndex) {
+                            0 -> searchAction
+                            1 -> clearHistoryAction
+                            else -> null
                         }
-                        1 -> {
-                            {
-                                GlassIconButton(
-                                    onClick = { showClearHistoryDialog = true },
-                                    backdrop = backdrop,
-                                    size = GlassNavigationBarDefaults.Height,
-                                    shadow = GlassShadows.Float,
-                                ) {
-                                    Icon(
-                                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Delete),
-                                        contentDescription = stringResource(R.string.clear_history),
-                                        modifier = Modifier.size(28.dp),
-                                        tint = MiuixTheme.colorScheme.onSurface
-                                    )
-                                }
-                            }
-                        }
-                        else -> null
-                    }
-                )
+                    )
+                }
             }
         }
+    }
     }
 }

@@ -103,6 +103,8 @@ class SettingsViewModel @Inject constructor(
     fun setCoverSizeLevel(level: Int) = viewModelScope.launch { settings.setCoverSizeLevel(level) }
     fun setDefaultLaunchPage(page: DefaultLaunchPage) =
         viewModelScope.launch { settings.setDefaultLaunchPage(page) }
+    fun setEnableTabletOptimization(enabled: Boolean) =
+        viewModelScope.launch { settings.setEnableTabletOptimization(enabled) }
 
     /** 检查 GitHub tags 是否有高于当前版本号的发布。 */
     fun checkUpdate() {

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,7 +25,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
@@ -43,7 +41,9 @@ import com.kaguya.comicsviewer.ui.components.DialogAction
 import com.kaguya.comicsviewer.ui.components.DialogActionRow
 import com.kaguya.comicsviewer.ui.components.SymbolIcon
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
-import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
+import com.kaguya.comicsviewer.ui.components.LocalTabletCenterObstructionStart
+import com.kaguya.comicsviewer.ui.components.LocalTabletTitleAlpha
+import com.kaguya.comicsviewer.ui.components.bottomNavigationSpace
 import com.kaguya.comicsviewer.util.ToastEvent
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
@@ -74,6 +74,7 @@ fun RecentScreen(
     onOpenReader: (Long) -> Unit,
     scrollToTopSignal: Long = 0L,
     clearHistorySignal: Long = 0L,
+    tabletAction: (@Composable () -> Unit)? = null,
     viewModel: LibraryViewModel = kaguyaHiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -128,7 +129,10 @@ fun RecentScreen(
                 title = stringResource(R.string.tab_recent),
                 progressiveBlur = true,
                 backdrop = backdrop,
-                scrollBehavior = scrollBehavior
+                scrollBehavior = scrollBehavior,
+                titleAlpha = LocalTabletTitleAlpha.current,
+                centerObstructionStart = LocalTabletCenterObstructionStart.current,
+                actions = { tabletAction?.invoke() }
             )
         }
     ) { padding ->
@@ -174,7 +178,7 @@ fun RecentScreen(
                         start = 16.dp,
                         top = padding.calculateTopPadding() + 16.dp,
                         end = 16.dp,
-                        bottom = 16.dp + FloatingNavigationBarSpace
+                        bottom = 16.dp + bottomNavigationSpace()
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
@@ -217,7 +221,7 @@ private fun RecentListItem(
             Box(
                 modifier = Modifier
                     .size(width = 80.dp, height = 100.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .then(listCoverModifier())
             ) {
                 SubcomposeAsyncImage(
                     model = ImageRequest.Builder(LocalContext.current)
