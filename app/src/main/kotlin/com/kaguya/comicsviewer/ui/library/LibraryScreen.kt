@@ -79,7 +79,6 @@ import top.yukonga.miuix.kmp.glass.GlassIconButton
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
-import top.yukonga.miuix.kmp.icon.symbol.Clear
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.Tune
@@ -96,6 +95,7 @@ import java.io.File
 @Composable
 fun LibraryScreen(
     onOpenReader: (Long) -> Unit,
+    onOpenSearch: () -> Unit,
     scrollToTopSignal: Long = 0L,
     viewModel: LibraryViewModel = kaguyaHiltViewModel()
 ) {
@@ -135,17 +135,9 @@ fun LibraryScreen(
                 centerObstructionStart = LocalTabletCenterObstructionStart.current,
                 bottomContent = {
                     CollapsibleSearchBar(
-                        value = state.query,
-                        onValueChange = viewModel::setQuery,
                         label = stringResource(R.string.search_comics),
                         collapseProgress = searchState::collapseProgress,
-                        trailingIcon = {
-                            if (state.query.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.clearQuery() }) {
-                                    SymbolIcon(MiuixIcons.Symbol.Clear, stringResource(R.string.clear))
-                                }
-                            }
-                        }
+                        onClick = onOpenSearch
                     )
                 },
                 actions = {

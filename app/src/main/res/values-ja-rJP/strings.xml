@@ -243,4 +243,5 @@
     <string name="edit_artist_single">この漫画のアーティストを編集</string>
     <string name="edit_artist_single_summary">この漫画のみ変更します。空欄にすると # に分類されます</string>
     <string name="artist_name">アーティスト名</string>
+    <string name="search_no_results">結果が見つかりません</string>
 </resources>

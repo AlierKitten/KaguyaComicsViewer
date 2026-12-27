@@ -245,4 +245,5 @@
     <string name="edit_artist_single">Edit Artist for This Comic</string>
     <string name="edit_artist_single_summary">Change the artist of only this comic. Leave blank for #</string>
     <string name="artist_name">Artist Name</string>
+    <string name="search_no_results">No results found</string>
 </resources>

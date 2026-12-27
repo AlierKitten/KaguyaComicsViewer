@@ -19,10 +19,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -40,7 +38,6 @@ import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
 import com.kaguya.comicsviewer.ui.components.rememberCollapsibleSearchState
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.MiuixScrollBehavior
 import top.yukonga.miuix.kmp.basic.Scaffold
 import top.yukonga.miuix.kmp.basic.Text
@@ -49,7 +46,6 @@ import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
-import top.yukonga.miuix.kmp.icon.symbol.Clear
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Profile
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
@@ -59,6 +55,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 @Composable
 fun ArtistScreen(
     onOpenArtist: (String) -> Unit,
+    onOpenSearch: () -> Unit,
     scrollToTopSignal: Long = 0L,
     viewModel: LibraryViewModel = kaguyaHiltViewModel()
 ) {
@@ -68,20 +65,12 @@ fun ArtistScreen(
     val scrollBehavior = MiuixScrollBehavior()
     val searchState = rememberCollapsibleSearchState(scrollBehavior)
     val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
-    var search by remember { mutableStateOf("") }
 
     LaunchedEffect(scrollToTopSignal) {
         if (scrollToTopSignal > 0) scope.launch { listState.scrollToItem(0) }
     }
 
-    val groups = remember(state.artistGroups, search) {
-        val keyword = search.trim()
-        if (keyword.isEmpty()) {
-            state.artistGroups
-        } else {
-            state.artistGroups.filter { it.artist.contains(keyword, ignoreCase = true) }
-        }
-    }
+    val groups = state.artistGroups
 
     Scaffold(
         topBar = {
@@ -95,17 +84,9 @@ fun ArtistScreen(
                 centerObstructionStart = LocalTabletCenterObstructionStart.current,
                 bottomContent = {
                     CollapsibleSearchBar(
-                        value = search,
-                        onValueChange = { search = it },
                         label = stringResource(R.string.artist_search),
                         collapseProgress = searchState::collapseProgress,
-                        trailingIcon = {
-                            if (search.isNotEmpty()) {
-                                IconButton(onClick = { search = "" }) {
-                                    SymbolIcon(MiuixIcons.Symbol.Clear, stringResource(R.string.clear))
-                                }
-                            }
-                        }
+                        onClick = onOpenSearch
                     )
                 }
             )
@@ -152,40 +133,45 @@ fun ArtistScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(groups, key = { it.artist }) { group ->
-                        Card(
-                            onClick = { onOpenArtist(group.artist) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    group.artist,
-                                    style = MiuixTheme.textStyles.subtitle,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    stringResource(R.string.artist_comics_count, group.comics.size),
-                                    style = MiuixTheme.textStyles.footnote1,
-                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                SymbolIcon(
-                                    MiuixIcons.Symbol.ChevronForward,
-                                    null,
-                                    tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
-                                )
-                            }
-                        }
+                        ArtistGroupRow(group, onClick = { onOpenArtist(group.artist) })
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun ArtistGroupRow(
+    group: ArtistGroup,
+    onClick: () -> Unit
+) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                group.artist,
+                style = MiuixTheme.textStyles.subtitle,
+                modifier = Modifier.weight(1f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                stringResource(R.string.artist_comics_count, group.comics.size),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
+            Spacer(Modifier.width(8.dp))
+            SymbolIcon(
+                MiuixIcons.Symbol.ChevronForward,
+                null,
+                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+            )
         }
     }
 }
