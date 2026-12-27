@@ -6,11 +6,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,6 +33,7 @@ import com.kaguya.comicsviewer.ui.settings.SettingsScreen
 import com.kaguya.comicsviewer.ui.settings.StorageScreen
 import com.kaguya.comicsviewer.ui.sources.AddSmbScreen
 import com.kaguya.comicsviewer.ui.sources.SourcesScreen
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Scaffold
@@ -58,10 +63,8 @@ import top.yukonga.miuix.kmp.window.WindowDialog
 
 @Serializable
 sealed interface Route : NavKey {
-    @Serializable data object Library : Route
-    @Serializable data object Recent : Route
+    @Serializable data object Home : Route
     @Serializable data object Sources : Route
-    @Serializable data object Settings : Route
     @Serializable data object Storage : Route
     @Serializable data object Appearance : Route
     @Serializable data object About : Route
@@ -70,16 +73,26 @@ sealed interface Route : NavKey {
 }
 
 private data class TabItem(
-    val route: Route,
     val label: Int,
     val icon: ImageVector
 )
 
 @Composable
 fun KaguyaApp() {
-    val backStack = rememberNavBackStack(Route.Library)
-    val current = backStack.lastOrNull() ?: Route.Library
+    val backStack = rememberNavBackStack<Route>(Route.Home)
+    val current = backStack.lastOrNull() ?: Route.Home
     val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.background)
+    val coroutineScope = rememberCoroutineScope()
+
+    val tabs = remember {
+        listOf(
+            TabItem(R.string.tab_library, MiuixIcons.Symbol.Book.toImageVector(SymbolWeights.Regular)),
+            TabItem(R.string.tab_recent, MiuixIcons.Symbol.Recent.toImageVector(SymbolWeights.Regular)),
+            TabItem(R.string.tab_settings, MiuixIcons.Symbol.Settings.toImageVector(SymbolWeights.Regular))
+        )
+    }
+    val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
+    val selectedIndex by remember { derivedStateOf { pagerState.currentPage } }
 
     // 点击已选中的 Tab 时自增，用于通知对应页面滚动到顶部
     var scrollToTopSignal by remember { mutableLongStateOf(0L) }
@@ -90,27 +103,16 @@ fun KaguyaApp() {
     // 自增通知继续阅读页执行清除
     var clearHistorySignal by remember { mutableLongStateOf(0L) }
 
-    val tabs = remember {
-        listOf(
-            TabItem(Route.Library, R.string.tab_library, MiuixIcons.Symbol.Book.toImageVector(SymbolWeights.Regular)),
-            TabItem(Route.Recent, R.string.tab_recent, MiuixIcons.Symbol.Recent.toImageVector(SymbolWeights.Regular)),
-            TabItem(Route.Settings, R.string.tab_settings, MiuixIcons.Symbol.Settings.toImageVector(SymbolWeights.Regular))
-        )
-    }
-    val showBar = current !is Route.Reader && current !is Route.Storage &&
-        current !is Route.Appearance && current !is Route.About &&
-        current !is Route.Sources && current !is Route.AddSmb
-    val selectedIndex = tabs.indexOfFirst { it.route::class == current::class }.coerceAtLeast(0)
+    val showBar = current is Route.Home
 
     fun switchTab(index: Int) {
-        val target = tabs[index].route
-        if (current == target) {
+        if (index == selectedIndex) {
             scrollToTopSignal++
         } else {
-            // 保留一个主 Tab 栈：点击新 Tab 回到主界面并替换栈顶
-            backStack.clear()
-            backStack.add(target)
             librarySearchVisible = false
+            coroutineScope.launch {
+                pagerState.animateScrollToPage(index)
+            }
         }
     }
 
@@ -158,20 +160,33 @@ fun KaguyaApp() {
                     onBack = { backStack.removeLastOrNull() },
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    entry<Route.Library> {
-                        LibraryScreen(
-                            onOpenReader = { id -> backStack.add(Route.Reader(id)) },
-                            scrollToTopSignal = scrollToTopSignal,
-                            searchVisible = librarySearchVisible,
-                            onSearchVisibleChange = { librarySearchVisible = it }
-                        )
-                    }
-                    entry<Route.Recent> {
-                        RecentScreen(
-                            onOpenReader = { id -> backStack.add(Route.Reader(id)) },
-                            scrollToTopSignal = scrollToTopSignal,
-                            clearHistorySignal = clearHistorySignal
-                        )
+                    entry<Route.Home> {
+                        HorizontalPager(
+                            state = pagerState,
+                            userScrollEnabled = false,
+                            beyondViewportPageCount = tabs.lastIndex,
+                            modifier = Modifier.fillMaxSize()
+                        ) { page ->
+                            when (page) {
+                                0 -> LibraryScreen(
+                                    onOpenReader = { id -> backStack.add(Route.Reader(id)) },
+                                    scrollToTopSignal = scrollToTopSignal,
+                                    searchVisible = librarySearchVisible,
+                                    onSearchVisibleChange = { librarySearchVisible = it }
+                                )
+                                1 -> RecentScreen(
+                                    onOpenReader = { id -> backStack.add(Route.Reader(id)) },
+                                    scrollToTopSignal = scrollToTopSignal,
+                                    clearHistorySignal = clearHistorySignal
+                                )
+                                2 -> SettingsScreen(
+                                    onOpenStorage = { backStack.add(Route.Storage) },
+                                    onOpenAppearance = { backStack.add(Route.Appearance) },
+                                    onOpenSources = { backStack.add(Route.Sources) },
+                                    onOpenAbout = { backStack.add(Route.About) }
+                                )
+                            }
+                        }
                     }
                     entry<Route.Sources> {
                         SourcesScreen(
@@ -181,14 +196,6 @@ fun KaguyaApp() {
                     }
                     entry<Route.AddSmb> {
                         AddSmbScreen(onBack = { backStack.removeLastOrNull() })
-                    }
-                    entry<Route.Settings> {
-                        SettingsScreen(
-                            onOpenStorage = { backStack.add(Route.Storage) },
-                            onOpenAppearance = { backStack.add(Route.Appearance) },
-                            onOpenSources = { backStack.add(Route.Sources) },
-                            onOpenAbout = { backStack.add(Route.About) }
-                        )
                     }
                     entry<Route.Storage> {
                         StorageScreen(onBack = { backStack.removeLastOrNull() })
@@ -218,8 +225,8 @@ fun KaguyaApp() {
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .padding(horizontal = 24.dp),
-                    trailingAction = when (current) {
-                        is Route.Library -> {
+                    trailingAction = when (selectedIndex) {
+                        0 -> {
                             {
                                 GlassIconButton(
                                     onClick = { librarySearchVisible = !librarySearchVisible },
@@ -238,7 +245,7 @@ fun KaguyaApp() {
                                 }
                             }
                         }
-                        is Route.Recent -> {
+                        1 -> {
                             {
                                 GlassIconButton(
                                     onClick = { showClearHistoryDialog = true },
