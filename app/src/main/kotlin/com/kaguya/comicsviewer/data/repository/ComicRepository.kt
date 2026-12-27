@@ -1,6 +1,7 @@
 package com.kaguya.comicsviewer.data.repository
 
 import com.kaguya.comicsviewer.domain.model.Comic
+import com.kaguya.comicsviewer.domain.model.ComicArtistOverride
 import com.kaguya.comicsviewer.domain.model.ComicCache
 import com.kaguya.comicsviewer.domain.model.ComicPage
 import com.kaguya.comicsviewer.domain.model.ComicSource
@@ -32,6 +33,9 @@ interface ComicRepository {
     suspend fun findComic(id: Long): Comic?
     suspend fun upsertComic(comic: Comic): Long
     suspend fun upsertComics(comics: List<Comic>)
+    suspend fun listComicsByIds(ids: List<Long>): List<Comic>
+    /** 手工修改艺术家并标记 artist_manual，后续重扫保留。 */
+    suspend fun updateComicArtists(updates: List<ComicArtistOverride>)
     suspend fun removeComicsNotIn(sourceId: Long, keepIds: List<Long>)
     suspend fun deleteComic(id: Long)
 

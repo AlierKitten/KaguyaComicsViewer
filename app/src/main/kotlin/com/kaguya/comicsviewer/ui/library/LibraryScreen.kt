@@ -80,6 +80,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Book
 import top.yukonga.miuix.kmp.icon.symbol.Clear
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.CloudFill
+import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.Tune
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.popup.OverlayDropdownPopup
@@ -427,7 +428,12 @@ internal fun listCoverModifier(cornerRadius: Dp = CardDefaults.CornerRadius): Mo
     )
 
 @Composable
-internal fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Unit) {
+internal fun ComicGridItem(
+    row: ComicRow,
+    showCover: Boolean,
+    onClick: () -> Unit,
+    onEditArtist: (() -> Unit)? = null
+) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Column {
             Box(
@@ -494,12 +500,24 @@ internal fun ComicGridItem(row: ComicRow, showCover: Boolean, onClick: () -> Uni
                 }
             }
             Column(Modifier.padding(8.dp)) {
-                Text(
-                    row.displayTitle,
-                    style = MiuixTheme.textStyles.body1,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        row.displayTitle,
+                        style = MiuixTheme.textStyles.body1,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (onEditArtist != null) {
+                        IconButton(onClick = onEditArtist, modifier = Modifier.size(32.dp)) {
+                            SymbolIcon(
+                                MiuixIcons.Symbol.Edit,
+                                stringResource(R.string.edit_artist_single),
+                                tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                            )
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -528,7 +546,8 @@ internal fun ComicListItem(
     row: ComicRow,
     showCover: Boolean,
     coverWidth: Dp,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onEditArtist: (() -> Unit)? = null
 ) {
     Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -607,6 +626,15 @@ internal fun ComicListItem(
                         }
                         else -> Unit
                     }
+                }
+            }
+            if (onEditArtist != null) {
+                IconButton(onClick = onEditArtist) {
+                    SymbolIcon(
+                        MiuixIcons.Symbol.Edit,
+                        stringResource(R.string.edit_artist_single),
+                        tint = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
                 }
             }
         }

@@ -96,8 +96,52 @@ object ComicFilenameParser {
         return ParsedComicName(UNKNOWN_ARTIST, cleanTitleFrom(baseForUnknown).ifEmpty { original })
     }
 
+    /**
+     * 手工修改艺术家后，从原始文件名重新计算正式漫画名。
+     * 先剥离自动识别出的艺术家前缀（避免旧艺术家残留），再按需剥离手工指定的艺术家前缀，
+     * 并清理开头日期/时间与尾部标签；未匹配到前缀时沿用自动解析的正式名。
+     */
+    fun reclean(rawTitle: String, manualArtist: String): String {
+        val auto = parse(rawTitle)
+        val original = normalize(rawTitle)
+        if (original.isEmpty()) return auto.cleanTitle
+
+        var rest = stripLeadingDateTime(stripLeadingDateTime(original))
+        if (auto.artist != UNKNOWN_ARTIST) {
+            repeat(2) {
+                rest = skipLeadingMetadataTags(rest)
+                rest = stripArtistPrefix(rest, auto.artist)
+            }
+        }
+        if (manualArtist != UNKNOWN_ARTIST && !manualArtist.equals(auto.artist, ignoreCase = true)) {
+            rest = skipLeadingMetadataTags(rest)
+            rest = stripArtistPrefix(rest, manualArtist)
+        }
+        return cleanTitleFrom(rest).ifEmpty { auto.cleanTitle }
+    }
+
     private fun stripLeadingDateTime(value: String): String =
         LEADING_DATE_TIME.replaceFirst(value, "")
+
+    private fun skipLeadingMetadataTags(value: String): String {
+        var cursor = value
+        while (true) {
+            val match = LEADING_BRACKET.find(cursor) ?: break
+            val content = normalize(match.groupValues[1].ifBlank { match.groupValues[2] }.ifBlank { match.groupValues[3] })
+            if (!isMetadataTag(content)) break
+            cursor = match.groupValues[4]
+        }
+        return cursor
+    }
+
+    private fun stripArtistPrefix(value: String, artist: String): String {
+        val s = normalize(value)
+        val escaped = Regex.escape(artist.trim())
+        val bracketed = Regex("^(?:\\[|\\(|【)\\s*$escaped\\s*(?:\\]|\\)|】)\\s*", RegexOption.IGNORE_CASE)
+        if (bracketed.containsMatchIn(s)) return bracketed.replaceFirst(s, "")
+        val separated = Regex("^$escaped\\s*(?:--|[-–—－]|[_~])\\s*", RegexOption.IGNORE_CASE)
+        return separated.replaceFirst(s, "")
+    }
 
     private fun cleanTitleFrom(value: String): String {
         var s = normalize(value)

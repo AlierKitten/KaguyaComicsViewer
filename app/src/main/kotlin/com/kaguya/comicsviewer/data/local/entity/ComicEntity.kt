@@ -24,6 +24,7 @@ data class ComicEntity(
     @ColumnInfo(name = "title") val title: String,
     @ColumnInfo(name = "artist") val artist: String = "#",
     @ColumnInfo(name = "clean_title") val cleanTitle: String = "",
+    @ColumnInfo(name = "artist_manual") val artistManual: Boolean = false,
     @ColumnInfo(name = "file_path") val filePath: String,
     @ColumnInfo(name = "size_bytes") val sizeBytes: Long,
     @ColumnInfo(name = "page_count") val pageCount: Int,

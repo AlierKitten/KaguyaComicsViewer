@@ -10,6 +10,7 @@ import com.kaguya.comicsviewer.data.prefs.SettingsRepository
 import com.kaguya.comicsviewer.data.repository.ComicRepository
 import com.kaguya.comicsviewer.domain.model.CacheState
 import com.kaguya.comicsviewer.domain.model.Comic
+import com.kaguya.comicsviewer.domain.model.ComicArtistOverride
 import com.kaguya.comicsviewer.domain.model.ComicCache
 import com.kaguya.comicsviewer.domain.model.ComicSortField
 import com.kaguya.comicsviewer.domain.model.ComicSourceType
@@ -321,6 +322,23 @@ class LibraryViewModel @Inject constructor(
         val next = !sortAscending.value
         sortAscending.value = next
         viewModelScope.launch { settings.setSortAscending(next) }
+    }
+
+    /** 手工修改一批漫画的艺术家，并按新艺术家重算正式漫画名；后续重扫保留此修改。 */
+    fun updateArtist(comicIds: List<Long>, artist: String) {
+        if (comicIds.isEmpty()) return
+        val target = artist.trim().ifEmpty { ComicFilenameParser.UNKNOWN_ARTIST }
+        viewModelScope.launch {
+            val comics = repository.listComicsByIds(comicIds)
+            val updates = comics.map { comic ->
+                ComicArtistOverride(
+                    comicId = comic.id,
+                    artist = target,
+                    cleanTitle = ComicFilenameParser.reclean(comic.title, target)
+                )
+            }
+            if (updates.isNotEmpty()) repository.updateComicArtists(updates)
+        }
     }
 
     /** 在后台索引所有启用的源（不阻塞 UI，可切页面 / 退到后台）。 */

@@ -238,4 +238,9 @@
     <string name="artist_comics_count">%1$d 作品</string>
     <string name="empty_artist">アーティストがありません</string>
     <string name="empty_artist_comics">このアーティストの漫画がありません</string>
+    <string name="edit_artist_all">すべての漫画のアーティストを編集</string>
+    <string name="edit_artist_all_summary">「%1$s」のすべての漫画（%2$d 件）を指定したアーティストへ移動します</string>
+    <string name="edit_artist_single">この漫画のアーティストを編集</string>
+    <string name="edit_artist_single_summary">この漫画のみ変更します。空欄にすると # に分類されます</string>
+    <string name="artist_name">アーティスト名</string>
 </resources>

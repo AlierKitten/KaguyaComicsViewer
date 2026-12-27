@@ -238,4 +238,9 @@
     <string name="artist_comics_count">%1$d 本</string>
     <string name="empty_artist">暂无艺术家</string>
     <string name="empty_artist_comics">该艺术家暂无漫画</string>
+    <string name="edit_artist_all">编辑全部漫画的艺术家</string>
+    <string name="edit_artist_all_summary">将「%1$s」下全部 %2$d 本漫画移动到指定艺术家</string>
+    <string name="edit_artist_single">编辑当前漫画的艺术家</string>
+    <string name="edit_artist_single_summary">仅修改当前这本漫画的艺术家，留空则归为 #</string>
+    <string name="artist_name">艺术家名称</string>
 </resources>

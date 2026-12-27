@@ -16,7 +16,7 @@ import com.kaguya.comicsviewer.data.local.entity.ReadingProgressEntity
         ComicCacheEntity::class,
         ReadingProgressEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = true
 )
 abstract class KaguyaDatabase : RoomDatabase() {

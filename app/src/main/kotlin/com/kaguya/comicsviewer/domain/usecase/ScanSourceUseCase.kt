@@ -270,13 +270,15 @@ class ScanSourceUseCase @Inject constructor(
             }
 
             val prev = existingByPath[d.relativePath]
+            val manual = prev?.takeIf { it.artistManual }
             val parsed = ComicFilenameParser.parse(d.title)
             val comic = Comic(
                 id = prev?.id ?: 0L,
                 sourceId = source.id,
                 title = d.title,
-                artist = parsed.artist,
-                cleanTitle = parsed.cleanTitle,
+                artist = manual?.artist ?: parsed.artist,
+                cleanTitle = manual?.cleanTitle ?: parsed.cleanTitle,
+                artistManual = manual != null,
                 filePath = d.relativePath,
                 sizeBytes = prev?.sizeBytes ?: 0L,
                 pageCount = prev?.pageCount ?: 0,

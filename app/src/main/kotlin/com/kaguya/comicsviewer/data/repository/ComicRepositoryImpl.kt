@@ -12,6 +12,7 @@ import com.kaguya.comicsviewer.data.source.archive.ArchiveExtractor
 import com.kaguya.comicsviewer.data.source.smb.SmbClient
 import com.kaguya.comicsviewer.domain.model.CacheState
 import com.kaguya.comicsviewer.domain.model.Comic
+import com.kaguya.comicsviewer.domain.model.ComicArtistOverride
 import com.kaguya.comicsviewer.domain.model.ComicCache
 import com.kaguya.comicsviewer.domain.model.ComicPage
 import com.kaguya.comicsviewer.domain.model.ComicSource
@@ -110,6 +111,12 @@ class ComicRepositoryImpl @Inject constructor(
 
     override suspend fun upsertComics(comics: List<Comic>) =
         comicDao.upsertComics(comics.map { it.toEntity() })
+
+    override suspend fun listComicsByIds(ids: List<Long>): List<Comic> =
+        comicDao.listByIds(ids).map { it.toDomain() }
+
+    override suspend fun updateComicArtists(updates: List<ComicArtistOverride>) =
+        comicDao.updateComicArtists(updates)
 
     override suspend fun removeComicsNotIn(sourceId: Long, keepIds: List<Long>) {
         if (keepIds.isEmpty()) {

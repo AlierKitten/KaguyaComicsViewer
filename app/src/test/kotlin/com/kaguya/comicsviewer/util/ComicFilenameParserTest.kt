@@ -104,4 +104,34 @@ class ComicFilenameParserTest {
             ComicFilenameParser.parse("   ")
         )
     }
+
+    @Test
+    fun `reclean after manual artist edit`() {
+        assertEquals(
+            "夏と箱 (COMIC Shingeki 2017-09)",
+            ComicFilenameParser.reclean(
+                "[doumou] 夏と箱 (COMIC Shingeki 2017-09) [Chinese] [丧尸汉化] [Digital]",
+                "doumou 修正"
+            )
+        )
+        assertEquals(
+            "ボクの理想の異世界生活 Illustrations 2 (オリジナル)",
+            ComicFilenameParser.reclean(
+                "[23.4ド (イチリ)] ボクの理想の異世界生活 Illustrations 2 (オリジナル)",
+                "イチリ"
+            )
+        )
+        assertEquals(
+            "孤独摇滚 第1卷",
+            ComicFilenameParser.reclean("2023-04-01 孤独摇滚 第1卷 [Chinese]", "某画师")
+        )
+        assertEquals(
+            "Black Gold Saw",
+            ComicFilenameParser.reclean("[Chinese] [ATF Maker (Tsubaki)] Black Gold Saw [Digital]", "Tsubaki")
+        )
+        assertEquals(
+            "夏と箱",
+            ComicFilenameParser.reclean("[Chinese] [doumou] 夏と箱", "doumou")
+        )
+    }
 }

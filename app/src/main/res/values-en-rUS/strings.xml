@@ -238,4 +238,9 @@
     <string name="artist_comics_count">%1$d comics</string>
     <string name="empty_artist">No artists found</string>
     <string name="empty_artist_comics">No comics by this artist</string>
+    <string name="edit_artist_all">Edit Artist for All Comics</string>
+    <string name="edit_artist_all_summary">Move all %2$d comics under "%1$s" to the specified artist</string>
+    <string name="edit_artist_single">Edit Artist for This Comic</string>
+    <string name="edit_artist_single_summary">Change the artist of only this comic. Leave blank for #</string>
+    <string name="artist_name">Artist Name</string>
 </resources>
