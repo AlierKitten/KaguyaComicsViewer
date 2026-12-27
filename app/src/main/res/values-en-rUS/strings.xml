@@ -8,12 +8,12 @@
 
     <string name="empty_library">No comics yet — add a source to get started</string>
     <string name="empty_sources">No sources added yet</string>
-    <string name="add_source">Add Source</string>
+    <string name="add_source">Add Local Source</string>
     <string name="add_local_source">Pick a Local Folder</string>
     <string name="add_smb_source">Add an SMB Source</string>
     <string name="scan_now">Scan Now</string>
     <string name="start_scan">Start Scan</string>
-    <string name="custom_folders">Custom Folders</string>
+    <string name="custom_folders">Custom Sources</string>
     <string name="scanning">Scanning…</string>
     <string name="last_scan">Last scanned: %1$s</string>
     <string name="never_scanned">Never scanned</string>
@@ -123,6 +123,7 @@
     <string name="source_saved">Source saved</string>
     <string name="source_save_failed">Couldn\'t save source: %1$s</string>
     <string name="source_deleted">Source deleted</string>
+    <string name="delete_source_confirm">Delete source "%1$s"? Your original comic files will not be removed.</string>
     <string name="source_rename_empty">Name can\'t be empty</string>
     <string name="stop_indexing">Stop</string>
     <string name="refresh_all">Refresh All</string>
@@ -134,8 +135,8 @@
     <string name="select_share">Select a share</string>
     <string name="dir_empty">(This folder is empty)</string>
     <string name="password_optional">Leave blank if there\'s no password</string>
-    <string name="local_source_sub">Local · %1$s</string>
-    <string name="smb_source_sub">SMB %1$s/%2$s · %3$s</string>
+    <string name="local_source_sub">Local</string>
+    <string name="smb_source_sub">SMB %1$s/%2$s</string>
     <string name="scanned_comics_count">Found %1$d comics</string>
     <string name="empty_source_comics">No comics here yet</string>
 

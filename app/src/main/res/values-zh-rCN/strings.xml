@@ -8,12 +8,12 @@
 
     <string name="empty_library">还没有漫画，去添加一个文件源吧</string>
     <string name="empty_sources">没有可用的文件源</string>
-    <string name="add_source">添加文件源</string>
+    <string name="add_source">添加 本地 文件源</string>
     <string name="add_local_source">选择本地文件夹</string>
     <string name="add_smb_source">添加 SMB 远程源</string>
     <string name="scan_now">立即扫描</string>
     <string name="start_scan">开始扫描</string>
-    <string name="custom_folders">自定义文件夹</string>
+    <string name="custom_folders">自定义文件源</string>
     <string name="scanning">扫描中…</string>
     <string name="last_scan">上次扫描：%1$s</string>
     <string name="never_scanned">尚未扫描</string>
@@ -123,6 +123,7 @@
     <string name="source_saved">文件源已保存</string>
     <string name="source_save_failed">保存文件源失败：%1$s</string>
     <string name="source_deleted">文件源已删除</string>
+    <string name="delete_source_confirm">确定删除文件源「%1$s」吗？不会删除你的原始漫画文件。</string>
     <string name="source_rename_empty">名称不能为空</string>
     <string name="stop_indexing">停止索引</string>
     <string name="refresh_all">全部刷新</string>
@@ -134,8 +135,8 @@
     <string name="select_share">选择共享</string>
     <string name="dir_empty">（此目录为空）</string>
     <string name="password_optional">留空表示无密码</string>
-    <string name="local_source_sub">本地 · %1$s</string>
-    <string name="smb_source_sub">SMB %1$s/%2$s · %3$s</string>
+    <string name="local_source_sub">本地</string>
+    <string name="smb_source_sub">SMB %1$s/%2$s</string>
     <string name="scanned_comics_count">已扫描 %1$d 部漫画</string>
     <string name="empty_source_comics">该文件源暂无漫画</string>
 

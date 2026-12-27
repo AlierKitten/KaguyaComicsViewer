@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kaguya.comicsviewer.R
@@ -102,6 +103,7 @@ fun SourcesScreen(
     val appSettings by viewModel.appSettings.collectAsStateWithLifecycle()
     var pendingLocalName by remember { mutableStateOf<String?>(null) }
     var renameTarget by remember { mutableStateOf<ComicSource?>(null) }
+    var deleteTarget by remember { mutableStateOf<ComicSource?>(null) }
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
     val nearbyPermissionDeniedText = stringResource(R.string.toast_nearby_permission_denied)
@@ -232,7 +234,7 @@ fun SourcesScreen(
                         onToggle = { viewModel.toggleEnabled(row.source, it) },
                         onScan = { viewModel.scan(row.source) },
                         onRename = { renameTarget = row.source },
-                        onDelete = { viewModel.delete(row.source) }
+                        onDelete = { deleteTarget = row.source }
                     )
                 }
             }
@@ -249,6 +251,30 @@ fun SourcesScreen(
                 renameTarget = null
             }
         )
+    }
+
+    deleteTarget?.let { source ->
+        WindowDialog(
+            show = true,
+            title = stringResource(R.string.delete),
+            summary = stringResource(R.string.delete_source_confirm, source.name),
+            onDismissRequest = { deleteTarget = null }
+        ) {
+            DialogActionRow(
+                DialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = { deleteTarget = null }
+                ),
+                DialogAction(
+                    text = stringResource(R.string.delete),
+                    role = GlassDialogButtonRole.Destructive,
+                    onClick = {
+                        viewModel.delete(source)
+                        deleteTarget = null
+                    }
+                )
+            )
+        }
     }
 }
 
@@ -275,54 +301,80 @@ private fun SourceItem(
     onDelete: () -> Unit
 ) {
     Card(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        Row(
-            modifier = Modifier.padding(16.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SymbolIcon(
-                if (row.source.type == ComicSourceType.LOCAL) MiuixIcons.Symbol.Folder else MiuixIcons.Symbol.CloudFill,
-                null,
-                modifier = Modifier.size(28.dp),
-                tint = MiuixTheme.colorScheme.primary
-            )
-            Spacer(Modifier.size(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(row.source.name, style = MiuixTheme.textStyles.subtitle)
-                val sub = when (row.source.type) {
-                    ComicSourceType.LOCAL -> stringResource(R.string.local_source_sub, row.lastScanned)
-                    ComicSourceType.SMB -> {
-                        val host = row.source.host.orEmpty()
-                        val share = row.source.share.orEmpty()
-                        stringResource(R.string.smb_source_sub, host, share, row.lastScanned)
+        Column(modifier = Modifier.padding(16.dp).fillMaxWidth()) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SymbolIcon(
+                    if (row.source.type == ComicSourceType.LOCAL) MiuixIcons.Symbol.Folder else MiuixIcons.Symbol.CloudFill,
+                    null,
+                    modifier = Modifier.size(28.dp),
+                    tint = MiuixTheme.colorScheme.primary
+                )
+                Spacer(Modifier.size(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        row.source.name,
+                        style = MiuixTheme.textStyles.subtitle,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val sub = when (row.source.type) {
+                        ComicSourceType.LOCAL -> stringResource(R.string.local_source_sub)
+                        ComicSourceType.SMB -> {
+                            val host = row.source.host.orEmpty()
+                            val share = row.source.share.orEmpty()
+                            stringResource(R.string.smb_source_sub, host, share)
+                        }
+                    }
+                    Text(
+                        sub,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(Modifier.size(8.dp))
+                Switch(checked = row.source.enabled, onCheckedChange = onToggle)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        row.lastScanned,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary
+                    )
+                    Text(
+                        stringResource(R.string.scanned_comics_count, row.comicCount),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.primary
+                    )
+                    val statusLabel = when (row.source.indexStatus) {
+                        com.kaguya.comicsviewer.domain.model.IndexStatus.DONE ->
+                            stringResource(R.string.indexed_status, row.source.indexCurrent, row.source.indexTotal) to MiuixTheme.colorScheme.primary
+                        com.kaguya.comicsviewer.domain.model.IndexStatus.FAILED ->
+                            stringResource(R.string.index_failed) to MiuixTheme.colorScheme.error
+                        com.kaguya.comicsviewer.domain.model.IndexStatus.CANCELLED ->
+                            stringResource(R.string.index_cancelled) to MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        else -> null
+                    }
+                    if (statusLabel != null) {
+                        Text(statusLabel.first, style = MiuixTheme.textStyles.footnote1, color = statusLabel.second)
                     }
                 }
-                Text(sub, style = MiuixTheme.textStyles.footnote1, color = MiuixTheme.colorScheme.onSurfaceVariantSummary)
-                Text(
-                    stringResource(R.string.scanned_comics_count, row.comicCount),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.primary
-                )
-                val statusLabel = when (row.source.indexStatus) {
-                    com.kaguya.comicsviewer.domain.model.IndexStatus.DONE ->
-                        stringResource(R.string.indexed_status, row.source.indexCurrent, row.source.indexTotal) to MiuixTheme.colorScheme.primary
-                    com.kaguya.comicsviewer.domain.model.IndexStatus.FAILED ->
-                        stringResource(R.string.index_failed) to MiuixTheme.colorScheme.error
-                    com.kaguya.comicsviewer.domain.model.IndexStatus.CANCELLED ->
-                        stringResource(R.string.index_cancelled) to MiuixTheme.colorScheme.onSurfaceVariantSummary
-                    else -> null
+                IconButton(onClick = onScan, enabled = !isScanning) {
+                    if (isScanning) InfiniteProgressIndicator(modifier = Modifier.size(20.dp))
+                    else SymbolIcon(MiuixIcons.Symbol.Refresh, null)
                 }
-                if (statusLabel != null) {
-                    Text(statusLabel.first, style = MiuixTheme.textStyles.footnote1, color = statusLabel.second)
+                IconButton(onClick = onRename) { SymbolIcon(MiuixIcons.Symbol.Edit, null) }
+                IconButton(onClick = onDelete) {
+                    SymbolIcon(MiuixIcons.Symbol.Delete, null, tint = MiuixTheme.colorScheme.error)
                 }
-            }
-            Switch(checked = row.source.enabled, onCheckedChange = onToggle)
-            IconButton(onClick = onScan, enabled = !isScanning) {
-                if (isScanning) InfiniteProgressIndicator(modifier = Modifier.size(20.dp))
-                else SymbolIcon(MiuixIcons.Symbol.Refresh, null)
-            }
-            IconButton(onClick = onRename) { SymbolIcon(MiuixIcons.Symbol.Edit, null) }
-            IconButton(onClick = onDelete) {
-                SymbolIcon(MiuixIcons.Symbol.Delete, null, tint = MiuixTheme.colorScheme.error)
             }
         }
     }
@@ -509,6 +561,7 @@ fun AddSmbScreen(
                         }
                     },
                     enabled = host.isNotBlank() && user.isNotBlank() && !isLoading,
+                    colors = ButtonDefaults.buttonColorsPrimary(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     if (isLoading && !connected) {
