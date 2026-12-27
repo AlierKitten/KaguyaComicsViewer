@@ -20,7 +20,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +39,8 @@ import coil.compose.SubcomposeAsyncImage
 import coil.request.ImageRequest
 import com.kaguya.comicsviewer.R
 import com.kaguya.comicsviewer.domain.model.CacheState
+import com.kaguya.comicsviewer.ui.components.DialogAction
+import com.kaguya.comicsviewer.ui.components.DialogActionRow
 import com.kaguya.comicsviewer.ui.components.SymbolIcon
 import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
 import com.kaguya.comicsviewer.ui.theme.FloatingNavigationBarSpace
@@ -51,6 +56,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.verticalScrollBar
 import top.yukonga.miuix.kmp.blur.layerBackdrop
 import top.yukonga.miuix.kmp.blur.rememberLayerBackdrop
+import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
 import top.yukonga.miuix.kmp.glass.GlassTopAppBar
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Book
@@ -59,6 +65,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Play
 import top.yukonga.miuix.kmp.interfaces.ExperimentalScrollBarApi
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.window.WindowDialog
 import java.io.File
 
 @OptIn(ExperimentalScrollBarApi::class)
@@ -70,12 +77,12 @@ fun RecentScreen(
     viewModel: LibraryViewModel = kaguyaHiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val loadingProgress by viewModel.loadingProgress.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val scrollBehavior = MiuixScrollBehavior()
     val backdrop = rememberLayerBackdrop(backgroundColor = MiuixTheme.colorScheme.surface)
+    var deleteTarget by remember { mutableStateOf<ComicRow?>(null) }
 
     LaunchedEffect(scrollToTopSignal) {
         if (scrollToTopSignal > 0) scope.launch { listState.scrollToItem(0) }
@@ -91,24 +98,27 @@ fun RecentScreen(
         }
     }
 
-    LaunchedEffect(loadingProgress?.state) {
-        if (loadingProgress?.state == CacheState.READY) {
-            val comicId = loadingProgress!!.comicId
-            viewModel.dismissLoading()
-            onOpenReader(comicId)
-        }
-    }
-
-    loadingProgress?.let { lp ->
-        when (lp.state) {
-            CacheState.DOWNLOADING, CacheState.EXTRACTING, CacheState.DOWNLOADED, CacheState.FAILED -> {
-                LoadingDialog(
-                    progress = lp,
-                    onDismiss = { viewModel.dismissLoading() },
-                    onCancel = { viewModel.cancelLoading(lp.comicId) }
+    deleteTarget?.let { target ->
+        WindowDialog(
+            show = true,
+            title = stringResource(R.string.clear_history),
+            summary = stringResource(R.string.clear_history_item_confirm, target.comic.title),
+            onDismissRequest = { deleteTarget = null }
+        ) {
+            DialogActionRow(
+                DialogAction(
+                    text = stringResource(R.string.cancel),
+                    onClick = { deleteTarget = null }
+                ),
+                DialogAction(
+                    text = stringResource(R.string.delete),
+                    role = GlassDialogButtonRole.Destructive,
+                    onClick = {
+                        viewModel.clearProgress(target.comic.id)
+                        deleteTarget = null
+                    }
                 )
-            }
-            else -> Unit
+            )
         }
     }
 
@@ -178,7 +188,7 @@ fun RecentScreen(
                                 }
                             },
                             onCancel = { viewModel.cancelLoading(row.comic.id) },
-                            onClear = { viewModel.clearProgress(row.comic.id) }
+                            onClear = { deleteTarget = row }
                         )
                     }
                 }

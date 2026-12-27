@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -21,10 +22,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.kaguya.comicsviewer.R
+import com.kaguya.comicsviewer.domain.model.CacheState
 import com.kaguya.comicsviewer.ui.components.DialogAction
 import com.kaguya.comicsviewer.ui.components.DialogActionRow
+import com.kaguya.comicsviewer.ui.components.kaguyaHiltViewModel
 import com.kaguya.comicsviewer.ui.library.LibraryScreen
+import com.kaguya.comicsviewer.ui.library.LibraryViewModel
+import com.kaguya.comicsviewer.ui.library.LoadingDialog
 import com.kaguya.comicsviewer.ui.library.RecentScreen
 import com.kaguya.comicsviewer.ui.reader.ReaderScreen
 import com.kaguya.comicsviewer.ui.settings.AboutScreen
@@ -116,6 +122,12 @@ fun KaguyaApp() {
         }
     }
 
+    fun openReader(comicId: Long) {
+        if (backStack.none { it == Route.Reader(comicId) }) {
+            backStack.add(Route.Reader(comicId))
+        }
+    }
+
     if (showClearHistoryDialog) {
         WindowDialog(
             show = true,
@@ -161,6 +173,32 @@ fun KaguyaApp() {
                     modifier = Modifier.fillMaxSize()
                 ) {
                     entry<Route.Home> {
+                        val libraryViewModel: LibraryViewModel = kaguyaHiltViewModel()
+                        val loadingProgress by libraryViewModel.loadingProgress.collectAsStateWithLifecycle()
+
+                        // 加载完成自动打开阅读器与加载弹窗只在此处订阅一次，
+                        // 避免 LibraryScreen / RecentScreen 同时组合时重复触发导航。
+                        LaunchedEffect(loadingProgress?.state) {
+                            if (loadingProgress?.state == CacheState.READY) {
+                                val comicId = loadingProgress!!.comicId
+                                libraryViewModel.dismissLoading()
+                                openReader(comicId)
+                            }
+                        }
+                        loadingProgress?.let { lp ->
+                            if (lp.state in listOf(
+                                    CacheState.DOWNLOADING, CacheState.EXTRACTING,
+                                    CacheState.DOWNLOADED, CacheState.PENDING, CacheState.FAILED
+                                )
+                            ) {
+                                LoadingDialog(
+                                    progress = lp,
+                                    onDismiss = { libraryViewModel.dismissLoading() },
+                                    onCancel = { libraryViewModel.cancelLoading(lp.comicId) }
+                                )
+                            }
+                        }
+
                         HorizontalPager(
                             state = pagerState,
                             userScrollEnabled = false,
@@ -169,13 +207,13 @@ fun KaguyaApp() {
                         ) { page ->
                             when (page) {
                                 0 -> LibraryScreen(
-                                    onOpenReader = { id -> backStack.add(Route.Reader(id)) },
+                                    onOpenReader = { id -> openReader(id) },
                                     scrollToTopSignal = scrollToTopSignal,
                                     searchVisible = librarySearchVisible,
                                     onSearchVisibleChange = { librarySearchVisible = it }
                                 )
                                 1 -> RecentScreen(
-                                    onOpenReader = { id -> backStack.add(Route.Reader(id)) },
+                                    onOpenReader = { id -> openReader(id) },
                                     scrollToTopSignal = scrollToTopSignal,
                                     clearHistorySignal = clearHistorySignal
                                 )

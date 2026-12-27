@@ -76,6 +76,7 @@
     <string name="empty_recent_hint">Your reading progress will show up here once you start reading</string>
     <string name="clear_history">Clear History</string>
     <string name="clear_history_confirm">This will clear all reading history. Continue?</string>
+    <string name="clear_history_item_confirm">Delete reading history for "%1$s"?</string>
     <string name="finished">Finished</string>
     <string name="read_progress">%1$d of %2$s pages read</string>
     <string name="state_ready">Ready</string>

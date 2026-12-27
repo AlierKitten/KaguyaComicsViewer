@@ -98,7 +98,6 @@ fun LibraryScreen(
     viewModel: LibraryViewModel = kaguyaHiltViewModel()
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val loadingProgress by viewModel.loadingProgress.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val gridState = rememberLazyGridState()
     val listState = rememberLazyListState()
@@ -122,14 +121,6 @@ fun LibraryScreen(
     LaunchedEffect(Unit) {
         viewModel.toastEvents.collect { event ->
             Toast.makeText(context, event.message, Toast.LENGTH_LONG).show()
-        }
-    }
-
-    LaunchedEffect(loadingProgress?.state) {
-        if (loadingProgress?.state == CacheState.READY) {
-            val comicId = loadingProgress!!.comicId
-            viewModel.dismissLoading()
-            onOpenReader(comicId)
         }
     }
 
@@ -293,19 +284,7 @@ fun LibraryScreen(
         }
     }
 
-    loadingProgress?.let { lp ->
-        when (lp.state) {
-            CacheState.DOWNLOADING, CacheState.EXTRACTING, CacheState.DOWNLOADED,
-            CacheState.PENDING, CacheState.FAILED -> {
-                LoadingDialog(
-                    progress = lp,
-                    onDismiss = { viewModel.dismissLoading() },
-                    onCancel = { viewModel.cancelLoading(lp.comicId) }
-                )
-            }
-            else -> Unit
-        }
-    }
+
 }
 
 private fun handleComicClick(
