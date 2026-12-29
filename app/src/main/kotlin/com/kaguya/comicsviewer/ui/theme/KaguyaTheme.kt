@@ -3,6 +3,7 @@ package com.kaguya.comicsviewer.ui.theme
 import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -16,6 +17,9 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.ThemeController
 
 val LocalSpacing = staticCompositionLocalOf { Spacing() }
+
+/** 当前是否处于深色主题，供背景特效等需要显式区分深浅色的组件读取。 */
+val LocalIsDarkTheme = staticCompositionLocalOf { false }
 
 /** 悬浮玻璃导航栏占据的底部空间，供页面列表留白使用。 */
 val FloatingNavigationBarSpace = 88.dp
@@ -57,5 +61,9 @@ fun KaguyaTheme(
             }
         }
     }
-    MiuixTheme(controller = controller, content = content)
+    MiuixTheme(controller = controller) {
+        CompositionLocalProvider(LocalIsDarkTheme provides darkTheme) {
+            content()
+        }
+    }
 }

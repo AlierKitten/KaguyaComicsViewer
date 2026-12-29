@@ -209,6 +209,7 @@
     <string name="about">About</string>
     <string name="about_author">Author</string>
     <string name="about_repository">Repository</string>
+    <string name="about_license">License</string>
     <string name="open_browser_failed">Couldn\'t open a browser</string>
 
     <!-- Reader -->

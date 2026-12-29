@@ -209,6 +209,7 @@
     <string name="about">关于</string>
     <string name="about_author">作者</string>
     <string name="about_repository">项目仓库</string>
+    <string name="about_license">许可证</string>
     <string name="open_browser_failed">无法打开浏览器</string>
 
     <!-- Reader -->

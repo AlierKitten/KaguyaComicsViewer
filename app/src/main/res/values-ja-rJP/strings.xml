@@ -209,6 +209,7 @@
     <string name="about">このアプリについて</string>
     <string name="about_author">作者</string>
     <string name="about_repository">プロジェクトリポジトリ</string>
+    <string name="about_license">ライセンス</string>
     <string name="open_browser_failed">ブラウザを開けませんでした</string>
 
     <!-- Reader -->

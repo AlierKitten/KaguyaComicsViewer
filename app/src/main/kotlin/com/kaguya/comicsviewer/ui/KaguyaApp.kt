@@ -69,6 +69,7 @@ import com.kaguya.comicsviewer.ui.library.RecentScreen
 import com.kaguya.comicsviewer.ui.library.handleComicClick
 import com.kaguya.comicsviewer.ui.reader.ReaderScreen
 import com.kaguya.comicsviewer.ui.settings.AboutScreen
+import com.kaguya.comicsviewer.ui.settings.LicenseScreen
 import com.kaguya.comicsviewer.ui.settings.AppearanceScreen
 import com.kaguya.comicsviewer.ui.settings.SettingsScreen
 import com.kaguya.comicsviewer.ui.settings.StorageScreen
@@ -114,6 +115,7 @@ sealed interface Route : NavKey {
     @Serializable data object Storage : Route
     @Serializable data object Appearance : Route
     @Serializable data object About : Route
+    @Serializable data object License : Route
     @Serializable data class Reader(val comicId: Long) : Route
     @Serializable data class ArtistComics(val artist: String) : Route
     @Serializable data object AddSmb : Route
@@ -379,7 +381,13 @@ fun KaguyaApp(
                         AppearanceScreen(onBack = { backStack.removeLastOrNull() })
                     }
                     entry<Route.About> {
-                        AboutScreen(onBack = { backStack.removeLastOrNull() })
+                        AboutScreen(
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenLicense = { backStack.add(Route.License) }
+                        )
+                    }
+                    entry<Route.License> {
+                        LicenseScreen(onBack = { backStack.removeLastOrNull() })
                     }
                     entry<Route.Reader> { route ->
                         ReaderScreen(
